@@ -346,7 +346,15 @@ const CONFIG = {
 // cliente ajustou a aba "Weebhook " — ver nota no projeto. Deixar a
 // entrada manual aqui teria DOBRADO o OB dela. Reaproveitar este array
 // só se aparecer outro gap confirmado igual a esse.
-const MANUAL_SALES = [];
+const MANUAL_SALES = [
+  // 30/11/2026 — venda fechada FORA da Kiwify (confirmada pelo gestor): mãe
+  // comprou o tratamento para os 4 filhos + para ela, R$164,50 no total.
+  // Entra como produto principal, origem orgânica (sem UTM). MANTER nas
+  // próximas atualizações — essa venda nunca vai aparecer na planilha.
+  { data:'2026-11-30', nome:'Venda fora da Kiwify (4 filhos + mãe)', email:'', telefone:'',
+    fatPrincipal:164.50, fatOB:0, obCount:0,
+    produto:'Tratamento Energético Coletivo - Birras e Explosões (4 filhos + mãe, venda direta)' },
+];
 
 // Candidatos de nome de coluna (detecção automática por cabeçalho — robusta
 // a mudanças de ordem/nome nas planilhas dos clientes)
@@ -792,7 +800,8 @@ function processWebhook(rows){
     } else {
       sales.push({
         data: m.data, nome: m.nome||'', email: m.email||'', telefone: m.telefone,
-        fatTotal: m.fatOB||0, fatPrincipal: 0, fatOB: m.fatOB||0, obCount: m.obCount||1,
+        fatTotal: (m.fatPrincipal||0) + (m.fatOB||0), fatPrincipal: m.fatPrincipal||0, fatOB: m.fatOB||0,
+        obCount: m.obCount!=null ? m.obCount : 1,
         utmSource: m.utmSource||'', utmMedium: m.utmMedium||'',
         utmCampaign: m.utmCampaign||'', utmContent: m.utmContent||'',
       });
@@ -816,11 +825,11 @@ function processWebhook(rows){
   // Mesmo patch manual também entra na lista de Leads (produto do OB).
   MANUAL_SALES.forEach(m=>{
     const telDigits = String(m.telefone||'').replace(/\D/g,'');
-    const key = Object.keys(leadsMap).find(k=> String(leadsMap[k].telefone||'').replace(/\D/g,'') === telDigits);
+    const key = telDigits && Object.keys(leadsMap).find(k=> String(leadsMap[k].telefone||'').replace(/\D/g,'') === telDigits);
     if(key){
       if(m.produto) leadsMap[key].produtos.add(m.produto);
     } else {
-      leadsMap['tel:'+telDigits] = {data: m.data, nome: m.nome||'', email: m.email||'', telefone: m.telefone, produtos: new Set(m.produto?[m.produto]:[])};
+      leadsMap[telDigits ? 'tel:'+telDigits : 'manual:'+m.data+'|'+normStr(m.nome)] = {data: m.data, nome: m.nome||'', email: m.email||'', telefone: m.telefone, produtos: new Set(m.produto?[m.produto]:[])};
     }
   });
   LEADS = Object.values(leadsMap)
@@ -1261,6 +1270,8 @@ function renderSemanal(){
 // ────────────────────────────────────────────────────────────────────
 function telefoneWhatsLink(tel){
   if(!tel) return '';
+  // Celular agora vem como "=+55..." (fórmula colada na planilha) — limpa o "=" da exibição.
+  tel = String(tel).replace(/^=+/,'').trim();
   // Mantém só dígitos; se não vier com DDI (ex: já sem o "+55"), assume Brasil.
   let digits = String(tel).replace(/\D/g,'');
   if(digits && !digits.startsWith('55') && digits.length <= 11) digits = '55' + digits;
