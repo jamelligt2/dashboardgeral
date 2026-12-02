@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laboratório de Āsana-s · Yogalaya — Jamelli GT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1a1a2e;color:#e8e6f0;font-family:'DM Sans',sans-serif;min-height:100vh}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#12121f}::-webkit-scrollbar-thumb{background:#ff6b2b55;border-radius:3px}
+.topbar{background:#12121f;padding:12px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.07);position:sticky;top:0;z-index:100;flex-wrap:wrap;gap:10px}
+.brand{font-size:17px;font-weight:700;color:#ff6b2b}
+.subtitle{font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px}
+.logo-jgt{display:flex;align-items:center;gap:10px}
+.logo-jgt svg{width:36px;height:36px;flex-shrink:0}
+.logo-text{display:flex;flex-direction:column}
+.logo-text strong{font-size:13px;font-weight:700;color:#ff6b2b;letter-spacing:.3px}
+.logo-text span{font-size:10px;color:rgba(255,255,255,.35);margin-top:1px}
+.period-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.period-bar label{font-size:11px;color:rgba(255,255,255,.45);white-space:nowrap}
+.date-input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:#e8e6f0;padding:5px 10px;border-radius:6px;font-size:12px;font-family:'DM Sans',sans-serif;cursor:pointer;outline:none;min-width:118px}
+.date-input:focus{border-color:#ff6b2b}
+.date-input::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.5;cursor:pointer}
+.period-sep{color:rgba(255,255,255,.2);font-size:13px;padding:0 2px}
+.preset-btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.6);padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px;font-family:'DM Sans',sans-serif;transition:all .2s;white-space:nowrap}
+.preset-btn:hover,.preset-btn.active{background:rgba(255,107,43,.2);border-color:#ff6b2b;color:#ff6b2b;font-weight:600}
+.range-info{font-size:11px;color:rgba(255,107,43,.75);font-family:'DM Mono',monospace;white-space:nowrap;padding-left:4px}
+.tabs{display:flex;border-bottom:1px solid rgba(255,255,255,0.07);background:#12121f;padding:0 28px;overflow-x:auto}
+.tab{padding:12px 20px;cursor:pointer;font-size:13px;color:rgba(255,255,255,0.5);border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+.tab:hover{color:#e8e6f0}.tab.active{color:#ff6b2b;border-bottom-color:#ff6b2b;font-weight:600}
+.content{padding:24px 28px;display:none}.content.active{display:block}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:20px}
+.kpi-card{background:#12121f;border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:16px 18px}
+.kpi-label{font-size:10px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.kpi-value{font-size:20px;font-weight:700;font-family:'DM Mono',monospace}
+.kpi-sub{font-size:10px;color:rgba(255,255,255,.35);margin-top:4px}
+.orange{color:#ff6b2b}.green{color:#2ecc71}.red{color:#e74c3c}.yellow{color:#f1c40f}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#12121f;color:rgba(255,255,255,.45);padding:8px 10px;text-align:right;font-weight:500;border-bottom:1px solid rgba(255,255,255,.07);white-space:nowrap}
+th:first-child{text-align:left}
+td{padding:7px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,.04);font-family:'DM Mono',monospace;font-size:11px;color:#e8e6f0;white-space:nowrap}
+td:first-child{text-align:left;font-family:'DM Sans',sans-serif;font-size:12px}
+tr:hover td{background:rgba(255,255,255,.025)}
+tr.total td{font-weight:700;color:#ff6b2b;border-top:1px solid rgba(255,107,43,.3)}
+.funil-section{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:16px 0}
+.funil-bar-wrap{margin-bottom:12px}
+.funil-label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;color:rgba(255,255,255,.7)}
+.funil-bar-bg{background:rgba(255,255,255,.05);border-radius:4px;height:14px;overflow:hidden}
+.funil-bar-fill{background:linear-gradient(90deg,#ff6b2b,#ff9a3c);height:100%;border-radius:4px;transition:width .4s}
+.taxa-grid{display:grid;gap:8px}
+.taxa-item{background:rgba(255,255,255,.04);border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:rgba(255,255,255,.7)}
+.taxa-val{font-family:'DM Mono',monospace;font-size:15px;font-weight:600;color:#ff6b2b}
+.chart-grid-2x2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+.chart-card{background:#12121f;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px}
+.chart-card h4{font-size:11px;color:rgba(255,255,255,.45);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px}
+.chart-card canvas{max-height:190px}
+.sec-title{font-size:13px;font-weight:600;color:rgba(255,255,255,.65);margin:20px 0 10px;border-left:3px solid #ff6b2b;padding-left:10px}
+.cri-filterbar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.cri-filter-btn,.cri-sort-btn,.pub-filter-btn,.pub-sort-btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.6);padding:5px 12px;border-radius:5px;cursor:pointer;font-size:12px;transition:all .2s;font-family:'DM Sans',sans-serif}
+.cri-filter-btn.active,.cri-sort-btn.active,.pub-filter-btn.active,.pub-sort-btn.active{background:rgba(255,107,43,.2);border-color:#ff6b2b;color:#ff6b2b}
+.cri-sort-label{font-size:11px;color:rgba(255,255,255,.4);white-space:nowrap;margin-left:8px}
+.cri-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.cri-card{background:#12121f;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:14px}
+.cri-card.ativo{border-color:rgba(46,204,113,.25)}
+.cri-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.cri-name{font-size:12px;font-weight:600;word-break:break-word;flex:1;margin-right:6px;color:#e8e6f0}
+.cri-camp{font-size:10px;color:rgba(255,255,255,.35);font-weight:400;margin-top:3px;line-height:1.35}
+.cri-badge{font-size:10px;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.cri-badge.ativo{background:rgba(46,204,113,.15);color:#2ecc71}
+.cri-badge.inativo{background:rgba(255,255,255,.08);color:rgba(255,255,255,.4)}
+.cri-metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cri-metric{display:flex;flex-direction:column}
+.cri-metric-label{color:rgba(255,255,255,.4);font-size:9px;margin-bottom:2px;text-transform:uppercase}
+.cri-metric-val{font-family:'DM Mono',monospace;font-size:12px;font-weight:600;color:#e8e6f0}
+.cri-metric-val.hl{color:#ff6b2b;font-size:14px}
+.cri-link{display:block;margin-top:8px;font-size:10px;color:rgba(255,107,43,.7);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cri-link:hover{color:#ff6b2b}
+.tbl-wrap{overflow-x:auto;border-radius:8px;border:1px solid rgba(255,255,255,.07)}
+.pub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:24px}
+.pub-card{background:#12121f;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px}
+.pub-card.ativo{border-color:rgba(46,204,113,.2)}
+.pub-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.pub-name{font-size:12px;font-weight:600;flex:1;margin-right:8px;color:#e8e6f0;line-height:1.4}
+.pub-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.pub-metric{text-align:center;padding:8px 6px;background:rgba(255,255,255,.03);border-radius:6px}
+.pub-metric-val{font-family:'DM Mono',monospace;font-size:14px;font-weight:700;color:#ff6b2b}
+.pub-metric-val.neutral{color:#e8e6f0}
+.pub-metric-lbl{font-size:9px;color:rgba(255,255,255,.35);margin-top:2px;text-transform:uppercase;letter-spacing:.4px}
+.ob-info{background:rgba(255,107,43,.07);border:1px solid rgba(255,107,43,.2);border-radius:8px;padding:10px 14px;font-size:11px;color:rgba(255,255,255,.55);margin-bottom:16px;line-height:1.5}
+.sales-strip{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;margin-bottom:20px}
+.sale-card{flex:0 0 230px;background:#12121f;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px 14px;font-size:11px;color:rgba(255,255,255,.55);line-height:1.6}
+.sale-card.trafego{border-color:rgba(46,204,113,.3)}
+.sale-name{font-size:12px;font-weight:600;color:#e8e6f0;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sale-val{font-family:'DM Mono',monospace;font-size:15px;font-weight:700;color:#ff6b2b}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.err-box{background:rgba(231,76,60,.1);border:1px solid rgba(231,76,60,.4);color:#f5b7b1;border-radius:8px;padding:14px 18px;margin:20px 28px;font-size:13px;display:none}
+@media(max-width:900px){.cri-grid{grid-template-columns:repeat(2,1fr)}.two-col{grid-template-columns:1fr}}
+@media(max-width:600px){.cri-grid{grid-template-columns:1fr}.chart-grid-2x2{grid-template-columns:1fr}.funil-section{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div id="loading-overlay" style="position:fixed;inset:0;background:#1a1a2e;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">
+  <div style="width:40px;height:40px;border:3px solid rgba(255,107,43,.2);border-top-color:#ff6b2b;border-radius:50%;animation:spin 1s linear infinite"></div>
+  <div style="color:rgba(255,255,255,.5);font-size:13px" id="loading-msg">Conectando com a planilha...</div>
+  <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+</div>
+
+<div class="topbar">
+  <div class="logo-jgt">
+    <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+      <rect width="36" height="36" rx="8" fill="#ff6b2b" fill-opacity="0.9"/>
+      <text x="18" y="25" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="13" fill="white">JGT</text>
+    </svg>
+    <div class="logo-text">
+      <strong>Jamelli GT</strong>
+      <span>Tráfego Pago</span>
+    </div>
+  </div>
+  <div class="period-bar">
+    <label>De</label>
+    <input type="date" id="dateFrom" class="date-input" onchange="onDateChange()">
+    <span class="period-sep">→</span>
+    <input type="date" id="dateTo" class="date-input" onchange="onDateChange()">
+    <button class="preset-btn" onclick="setPreset(7,this)">7d</button>
+    <button class="preset-btn" onclick="setPreset(14,this)">14d</button>
+    <button class="preset-btn" onclick="setPreset(30,this)">30d</button>
+    <button class="preset-btn active" id="btn-all" onclick="setPreset('all',this)">Tudo</button>
+    <span class="range-info" id="range-info"></span>
+    <button class="preset-btn" onclick="loadData()" style="margin-left:4px">🔄 Atualizar</button>
+  </div>
+  <div>
+    <div class="brand" id="brand-title">📦 Laboratório de Āsana-s · Yogalaya</div>
+    <div class="subtitle" id="brand-subtitle">Dashboard de Performance — Workshop Presencial · Jamelli GT · 2026</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('trafego',this)">📊 Tráfego</div>
+  <div class="tab" onclick="showTab('visao',this)">🌐 Visão Geral</div>
+  <div class="tab" onclick="showTab('criativos',this)">Criativos</div>
+  <div class="tab" onclick="showTab('publicos',this)">Públicos</div>
+  <div class="tab" onclick="showTab('semanal',this)">Semana a Semana</div>
+  <div class="tab" onclick="showTab('mensal',this)">Mês a Mês</div>
+</div>
+
+<div class="err-box" id="err-box"></div>
+
+<!-- ═══ TRÁFEGO ═══ -->
+<div class="content active" id="tab-trafego">
+  <div class="kpi-grid" id="kpi-trafego"></div>
+  <div class="ob-info" id="attr-info"></div>
+  <div class="sec-title">Funil — Impressões → Cliques → Conversas → Vendas</div>
+  <div class="funil-section">
+    <div id="funil-bars"></div>
+    <div class="taxa-grid" id="funil-taxas"></div>
+  </div>
+  <div class="chart-grid-2x2">
+    <div class="chart-card"><h4>Investimento × Conversas por dia</h4><canvas id="ch-inv-conv"></canvas></div>
+    <div class="chart-card"><h4>Custo por conversa por dia</h4><canvas id="ch-cpconv"></canvas></div>
+  </div>
+  <div class="sec-title">Compradores no período <span id="sales-count" style="color:rgba(255,255,255,.35);font-weight:400"></span></div>
+  <div class="sales-strip" id="sales-strip"></div>
+</div>
+
+<!-- ═══ VISÃO GERAL ═══ -->
+<div class="content" id="tab-visao">
+  <div class="kpi-grid" id="kpi-visao"></div>
+  <div class="chart-grid-2x2">
+    <div class="chart-card"><h4>Faturamento × Investimento por dia</h4><canvas id="ch-fat-inv"></canvas></div>
+    <div class="chart-card"><h4>Vendas por dia</h4><canvas id="ch-vendas"></canvas></div>
+  </div>
+  <div class="sec-title">Dia a dia</div>
+  <div class="tbl-wrap"><table id="tbl-dia"></table></div>
+  <div class="two-col">
+    <div><div class="sec-title">Por campanha</div><div class="tbl-wrap"><table id="tbl-camp"></table></div></div>
+    <div><div class="sec-title">Vendas por oferta</div><div class="tbl-wrap"><table id="tbl-oferta"></table></div>
+         <div class="sec-title">Vendas por forma de pagamento</div><div class="tbl-wrap"><table id="tbl-pag"></table></div></div>
+  </div>
+</div>
+
+<!-- ═══ CRIATIVOS ═══ -->
+<div class="content" id="tab-criativos">
+  <div class="cri-filterbar">
+    <button class="cri-filter-btn active" onclick="setCriFilter('todos',this)">Todos</button>
+    <button class="cri-filter-btn" onclick="setCriFilter('ativos',this)">Ativos</button>
+    <button class="cri-filter-btn" onclick="setCriFilter('inativos',this)">Inativos</button>
+    <span class="cri-sort-label">Ordenar por:</span>
+    <button class="cri-sort-btn active" onclick="setCriSort('inv',this)">Investimento</button>
+    <button class="cri-sort-btn" onclick="setCriSort('conv',this)">Conversas</button>
+    <button class="cri-sort-btn" onclick="setCriSort('cpconv',this)">Custo/Conversa</button>
+    <button class="cri-sort-btn" onclick="setCriSort('ctr',this)">CTR</button>
+    <button class="cri-sort-btn" onclick="setCriSort('cpc',this)">CPC</button>
+    <button class="cri-sort-btn" onclick="setCriSort('vendas',this)">Vendas</button>
+  </div>
+  <div class="ob-info">Ativo = teve investimento no último dia com dados do Gerenciador (a planilha não traz coluna de status). O mesmo nome de anúncio em posts diferentes aparece separado — cada card é um post.</div>
+  <div class="cri-grid" id="cri-grid"></div>
+  <div class="tbl-wrap"><table id="tbl-cri"></table></div>
+</div>
+
+<!-- ═══ PÚBLICOS ═══ -->
+<div class="content" id="tab-publicos">
+  <div class="cri-filterbar">
+    <button class="pub-filter-btn active" onclick="setPubFilter('todos',this)">Todos</button>
+    <button class="pub-filter-btn" onclick="setPubFilter('ativos',this)">Ativos</button>
+    <button class="pub-filter-btn" onclick="setPubFilter('inativos',this)">Inativos</button>
+    <span class="cri-sort-label">Ordenar por:</span>
+    <button class="pub-sort-btn active" onclick="setPubSort('inv',this)">Investimento</button>
+    <button class="pub-sort-btn" onclick="setPubSort('conv',this)">Conversas</button>
+    <button class="pub-sort-btn" onclick="setPubSort('cpconv',this)">Custo/Conversa</button>
+    <button class="pub-sort-btn" onclick="setPubSort('ctr',this)">CTR</button>
+    <button class="pub-sort-btn" onclick="setPubSort('vendas',this)">Vendas</button>
+  </div>
+  <div class="pub-grid" id="pub-grid"></div>
+  <div class="tbl-wrap"><table id="tbl-pub"></table></div>
+</div>
+
+<!-- ═══ SEMANAL ═══ -->
+<div class="content" id="tab-semanal">
+  <div class="chart-grid-2x2">
+    <div class="chart-card"><h4>Investimento por semana</h4><canvas id="ch-sem-inv"></canvas></div>
+    <div class="chart-card"><h4>CTR por semana</h4><canvas id="ch-sem-ctr"></canvas></div>
+    <div class="chart-card"><h4>Conversas por semana</h4><canvas id="ch-sem-conv"></canvas></div>
+    <div class="chart-card"><h4>Vendas por semana</h4><canvas id="ch-sem-vendas"></canvas></div>
+  </div>
+  <div class="tbl-wrap"><table id="tbl-sem"></table></div>
+</div>
+
+<!-- ═══ MENSAL ═══ -->
+<div class="content" id="tab-mensal">
+  <div class="chart-grid-2x2">
+    <div class="chart-card"><h4>Investimento por mês</h4><canvas id="ch-mes-inv"></canvas></div>
+    <div class="chart-card"><h4>CTR por mês</h4><canvas id="ch-mes-ctr"></canvas></div>
+  </div>
+  <div class="tbl-wrap"><table id="tbl-mes"></table></div>
+</div>
+
+<script>
+// ╔══════════════════════════════════════════════════════════════════╗
+// ║           CONFIGURAÇÃO DO CLIENTE — EDITE APENAS AQUI           ║
+// ╚══════════════════════════════════════════════════════════════════╝
+const CONFIG = {
+  // ── Identificação ─────────────────────────────────────────────────
+  CLIENTE:  'Yogalaya',
+  PRODUTO:  'Laboratório de Āsana-s',
+  ANO:      '2026',
+
+  // ── Planilha ──────────────────────────────────────────────────────
+  SHEET_ID:          '1QYbIyokd7zVge4UZftRV8DXo2Teb5oL7bUQtnHuRY8o',
+  GERENCIADOR_SHEET: 'Gerenciador',
+  // Vendas vêm de duas abas: o export da Guru ("Vendas até agora") e o
+  // webhook ao vivo ("Webhook"). Duplicadas (mesmo ID de transação) contam 1x.
+  VENDAS_SHEETS: [
+    { nome: 'Vendas até agora', tipo: 'export'  },
+    { nome: 'Webhook',          tipo: 'webhook' },
+  ],
+  DATA_MINIMA: '',             // '' = todas as vendas
+
+  PRODUTO_KEYWORDS: ['laborat', 'asana'],   // produto precisa conter uma dessas
+  IGNORAR_ID_PREFIXO: ['TESTE'],            // linhas de teste do webhook
+
+  // ── Colunas por NOME de cabeçalho ─────────────────────────────────
+  G: {
+    date: 'Date', campaign: 'Campaign Name', adset: 'Adset Name', ad: 'Ad Name',
+    link: 'Instagram Permalink URL', inv: 'Spend', reach: 'Reach', imp: 'Impressions',
+    cliques: 'Link Clicks', conv: 'Messaging Conversations', compras: 'Omni Purchase',
+  },
+  W_EXPORT: {
+    id: 'id transação', status: 'status', pagamento: 'pagamento', parcelas: 'parcelas',
+    valorVenda: 'valor venda', valorLiq: 'valor líquido', valorProd: 'valor produtos',
+    valorDesc: 'valor desconto', cupomValor: 'cupom valor', cupom: 'cupom código',
+    produto: 'nome produto', oferta: 'nome oferta', nome: 'nome contato', email: 'email contato',
+    dataAprov: 'data aprovacao', dataPedido: 'data pedido',
+    utmSource: 'utm_source', utmCampaign: 'utm_campaign', utmMedium: 'utm_medium', utmContent: 'utm_content',
+    rUtmCampaign: 'rppc utm campaign', rUtmMedium: 'rppc utm medium', rUtmContent: 'rppc utm content', rUtmTerm: 'rppc utm term',
+  },
+  W_WEBHOOK: {
+    id: 'ID Transação', status: 'Status', pagamento: 'Método Pagamento', parcelas: 'Parcelas',
+    valorVenda: 'Valor Total', valorLiq: 'Valor Líquido', cupom: 'Cupom',
+    produto: 'Produto', oferta: 'Oferta', nome: 'Nome', email: 'Email',
+    dataAprov: 'Data Confirmação', dataPedido: 'Data Pedido',
+    utmSource: 'UTM Source', utmCampaign: 'UTM Campaign', utmMedium: 'UTM Medium', utmContent: 'UTM Content', utmTerm: 'UTM Term',
+    tipo: 'Tipo Webhook',
+  },
+
+  // utm_source normalizado (sem espaço/_/-, minúsculo) que conta como tráfego pago
+  FONTES_TRAFEGO: ['metaads', 'meta', 'facebook', 'fb', 'facebookads', 'paid'],
+};
+
+const SHEET_ID = CONFIG.SHEET_ID;
+let GROWS = [], SALES = [], DIAS = [], LAST_G_DATE = '';
+let criFilter = 'todos', criSort = 'inv', pubFilter = 'todos', pubSort = 'inv';
+const CHARTS = {};
+
+// ── Utilitários ─────────────────────────────────────────────────────
+const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+function findCol(hdr, name) {
+  const n = norm(name);
+  let i = hdr.findIndex(h => norm(h) === n);
+  if (i < 0) i = hdr.findIndex(h => norm(h).includes(n));
+  return i;
+}
+function money(v) {
+  let s = String(v == null ? '' : v).replace(/\[merged\]/g, '').replace(/[^\d,.\-]/g, '');
+  if (!s) return 0;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(s); return isNaN(n) ? 0 : n;
+}
+function parseDate(v) {
+  const s = String(v == null ? '' : v).replace(/\[merged\]/g, '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return '';
+}
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+const BRL = v => (!v || !isFinite(v)) ? '—' : 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const NUM = v => (!v || !isFinite(v)) ? '—' : Math.round(v).toLocaleString('pt-BR');
+const PCT = v => (!v || !isFinite(v)) ? '—' : (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+const X = v => (!v || !isFinite(v)) ? '—' : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'x';
+const DBR = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
+const div = (a, b) => b ? a / b : 0;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const isTrafegoSrc = src => CONFIG.FONTES_TRAFEGO.includes(norm(src).replace(/[\s_\-]/g, ''));
+const shortOferta = o => { const p = String(o || '').split('|'); return (p.length > 1 ? p[p.length - 1] : o || '—').trim() || '—'; };
+
+// ── Fetch ───────────────────────────────────────────────────────────
+async function fetchSheetCSV(sheetName) {
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  try {
+    const resp = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeout);
+    if (!resp.ok) throw new Error(`Planilha "${sheetName}": HTTP ${resp.status}. Verifique se está pública.`);
+    const text = await resp.text();
+    if (text.includes('Signin') || text.includes('accounts.google')) throw new Error(`Planilha "${sheetName}" requer login. Defina como pública.`);
+    return text;
+  } catch (e) {
+    clearTimeout(timeout);
+    if (e.name === 'AbortError') throw new Error(`Timeout ao carregar "${sheetName}".`);
+    throw e;
+  }
+}
+
+// ── Processamento: Gerenciador ──────────────────────────────────────
+function processGerenciador(rows) {
+  const hdr = rows[0] || [], C = {};
+  for (const [k, n] of Object.entries(CONFIG.G)) C[k] = findCol(hdr, n);
+  if (C.date < 0 || C.inv < 0) throw new Error('Aba Gerenciador: não encontrei as colunas Date/Spend.');
+  const out = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i]; const g = k => C[k] >= 0 ? r[C[k]] : '';
+    const data = parseDate(g('date')); if (!data) continue;
+    out.push({
+      data, campaign: String(g('campaign') || '').trim(), adset: String(g('adset') || '').trim(),
+      ad: String(g('ad') || '').trim(), link: String(g('link') || '').trim(),
+      inv: money(g('inv')), reach: money(g('reach')), imp: money(g('imp')),
+      cliques: money(g('cliques')), conv: money(g('conv')), compras: money(g('compras')),
+    });
+  }
+  return out;
+}
+
+// ── Processamento: Vendas (export Guru + webhook) ───────────────────
+const RX_OK = /aprovad|approved|paid|complete|confirm/;
+function processVendas(sheets) {
+  const byId = new Map(); const semId = [];
+  for (const { rows, tipo } of sheets) {
+    if (!rows || rows.length < 2) continue;
+    const map = tipo === 'webhook' ? CONFIG.W_WEBHOOK : CONFIG.W_EXPORT;
+    const hdr = rows[0], C = {};
+    for (const [k, n] of Object.entries(map)) C[k] = findCol(hdr, n);
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i]; if (!r.some(x => String(x).trim())) continue;
+      const g = k => C[k] >= 0 && C[k] !== undefined ? String(r[C[k]] == null ? '' : r[C[k]]).replace(/\[merged\]\s*/g, '').trim() : '';
+      const id = g('id');
+      if (CONFIG.IGNORAR_ID_PREFIXO.some(p => id.toUpperCase().startsWith(p))) continue;
+      if (tipo === 'webhook' && g('tipo') && !/transac/.test(norm(g('tipo')))) continue;
+      if (!RX_OK.test(norm(g('status')))) continue;
+      const produto = g('produto') + ' ' + g('oferta');
+      if (CONFIG.PRODUTO_KEYWORDS.length && !CONFIG.PRODUTO_KEYWORDS.some(k => norm(produto).includes(k))) continue;
+      const data = parseDate(g('dataAprov')) || parseDate(g('dataPedido'));
+      if (!data) continue;
+      if (CONFIG.DATA_MINIMA && data < CONFIG.DATA_MINIMA) continue;
+      const venda = money(g('valorVenda')), prod = money(g('valorProd'));
+      // Faturamento = valor do produto (sem juros de parcelamento), já descontado cupom
+      const fat = prod > 0 ? Math.min(venda, Math.max(0, prod - money(g('cupomValor')) - money(g('valorDesc')))) : venda;
+      const s = {
+        id, data, nome: g('nome'), email: g('email'), pagamento: g('pagamento'), parcelas: g('parcelas'),
+        fatTotal: fat, fatPago: venda, fatLiq: money(g('valorLiq')) || venda,
+        oferta: shortOferta(g('oferta')), cupom: g('cupom'),
+        utmSource: g('utmSource'),
+        utmCampaign: g('utmCampaign') || g('rUtmCampaign'),
+        utmMedium: g('utmMedium') || g('rUtmMedium'),
+        utmContent: g('utmContent') || g('rUtmContent'),
+        utmTerm: g('utmTerm') || g('rUtmTerm'),
+        fonte: tipo,
+      };
+      s.trafego = isTrafegoSrc(s.utmSource);
+      if (id) { if (!byId.has(id) || tipo === 'webhook') byId.set(id, s); } else semId.push(s);
+    }
+  }
+  return [...byId.values(), ...semId];
+}
+
+// ── Load ────────────────────────────────────────────────────────────
+async function loadData() {
+  const ov = document.getElementById('loading-overlay'), msg = document.getElementById('loading-msg');
+  const eb = document.getElementById('err-box'); eb.style.display = 'none';
+  ov.style.display = 'flex';
+  try {
+    msg.textContent = 'Carregando Gerenciador...';
+    const gText = await fetchSheetCSV(CONFIG.GERENCIADOR_SHEET);
+    msg.textContent = 'Carregando vendas...';
+    const vSheets = [];
+    for (const vs of CONFIG.VENDAS_SHEETS) {
+      try { vSheets.push({ tipo: vs.tipo, rows: parseCSV(await fetchSheetCSV(vs.nome)) }); }
+      catch (e) { console.warn(e); }
+    }
+    GROWS = processGerenciador(parseCSV(gText));
+    SALES = processVendas(vSheets).sort((a, b) => b.data.localeCompare(a.data));
+    LAST_G_DATE = GROWS.reduce((m, r) => r.data > m ? r.data : m, '');
+    const dm = {};
+    GROWS.forEach(r => { dm[r.data] = 1; });
+    DIAS = Object.keys(dm).sort().map(data => ({ data }));
+    const act = document.querySelector('.preset-btn.active[onclick^="setPreset"]') || document.getElementById('btn-all');
+    const m = (act.getAttribute('onclick') || '').match(/setPreset\(('all'|\d+)/);
+    setPreset(m ? (m[1] === "'all'" ? 'all' : +m[1]) : 'all', act);
+  } catch (e) {
+    eb.textContent = '⚠️ ' + e.message; eb.style.display = 'block'; console.error(e);
+  } finally { ov.style.display = 'none'; }
+}
+
+// ── Período ─────────────────────────────────────────────────────────
+function setPreset(days, btn) {
+  const allDates = [...DIAS.map(d => d.data), ...SALES.map(s => s.data)].filter(Boolean).sort();
+  if (!allDates.length) { renderAll(); return; }
+  const first = allDates[0], last = allDates[allDates.length - 1];
+  let from = first;
+  if (days !== 'all') { const d = new Date(last + 'T12:00:00'); d.setDate(d.getDate() - days + 1); from = d.toISOString().slice(0, 10); if (from < first) from = first; }
+  document.getElementById('dateFrom').value = from;
+  document.getElementById('dateTo').value = last;
+  document.querySelectorAll('.period-bar .preset-btn').forEach(b => { if ((b.getAttribute('onclick') || '').startsWith('setPreset')) b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  renderAll();
+}
+function onDateChange() {
+  document.querySelectorAll('.period-bar .preset-btn').forEach(b => { if ((b.getAttribute('onclick') || '').startsWith('setPreset')) b.classList.remove('active'); });
+  renderAll();
+}
+function getRange() { return [document.getElementById('dateFrom').value || '', document.getElementById('dateTo').value || '']; }
+const inRange = (d, f, t) => (!f || d >= f) && (!t || d <= t);
+
+function showTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+  el.classList.add('active'); document.getElementById('tab-' + id).classList.add('active');
+}
+
+// ── Agregações ──────────────────────────────────────────────────────
+const blank = () => ({ inv: 0, reach: 0, imp: 0, cliques: 0, conv: 0, compras: 0, vendas: 0, vendasTr: 0, fat: 0, fatTr: 0, fatLiq: 0 });
+function addG(a, r) { a.inv += r.inv; a.reach += r.reach; a.imp += r.imp; a.cliques += r.cliques; a.conv += r.conv; a.compras += r.compras; }
+function addS(a, s) { a.vendas++; a.fat += s.fatTotal; a.fatLiq += s.fatLiq; if (s.trafego) { a.vendasTr++; a.fatTr += s.fatTotal; } }
+function derive(a) {
+  a.ctr = div(a.cliques, a.imp); a.cpc = div(a.inv, a.cliques); a.cpm = div(a.inv, a.imp) * 1000;
+  a.cpconv = div(a.inv, a.conv); a.txConv = div(a.conv, a.cliques);
+  a.roas = div(a.fat, a.inv); a.roasTr = div(a.fatTr, a.inv); a.cac = div(a.inv, a.vendas); a.cacTr = div(a.inv, a.vendasTr);
+  a.ticket = div(a.fat, a.vendas); return a;
+}
+function groupBy(keyFn, f, t) {
+  const m = new Map();
+  for (const r of GROWS) { if (!inRange(r.data, f, t)) continue; const k = keyFn(r.data); if (!m.has(k)) m.set(k, blank()); addG(m.get(k), r); }
+  for (const s of SALES) { if (!inRange(s.data, f, t)) continue; const k = keyFn(s.data); if (!m.has(k)) m.set(k, blank()); addS(m.get(k), s); }
+  return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => ({ key: k, ...derive(v) }));
+}
+const weekKey = d => { const dt = new Date(d + 'T12:00:00'); const dw = (dt.getDay() + 6) % 7; dt.setDate(dt.getDate() - dw); return dt.toISOString().slice(0, 10); };
+const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+// Criativos/Públicos recalculados do zero a cada mudança de data
+function buildCriPubMaps(from, to) {
+  const cri = new Map(), pub = new Map(), camp = new Map();
+  const touch = (m, k, extra) => { if (!m.has(k)) m.set(k, Object.assign(blank(), extra, { lastData: '', camps: new Set() })); return m.get(k); };
+  for (const r of GROWS) {
+    if (!inRange(r.data, from, to)) continue;
+    const ck = r.ad + '|' + r.link;
+    const c = touch(cri, ck, { nome: r.ad || '(sem nome)', link: r.link }); addG(c, r); c.camps.add(r.campaign);
+    if (r.inv > 0 && r.data > c.lastData) c.lastData = r.data;
+    const p = touch(pub, r.adset, { nome: r.adset || '(sem nome)' }); addG(p, r); p.camps.add(r.campaign);
+    if (r.inv > 0 && r.data > p.lastData) p.lastData = r.data;
+    const k = touch(camp, r.campaign, { nome: r.campaign }); addG(k, r);
+    if (r.inv > 0 && r.data > k.lastData) k.lastData = r.data;
+  }
+  // Vendas atribuídas via UTM (content = anúncio, medium/term = público, campaign = campanha)
+  for (const s of SALES) {
+    if (!inRange(s.data, from, to) || !s.trafego) continue;
+    const uc = norm(s.utmContent), um = norm(s.utmMedium), ut = norm(s.utmTerm), ucp = norm(s.utmCampaign);
+    if (uc) {
+      const cands = [...cri.values()].filter(c => norm(c.nome) === uc);
+      const best = cands.find(c => [...c.camps].some(x => norm(x) === ucp)) || cands[0];
+      if (best) addS(best, s);
+    }
+    const pb = [...pub.values()].find(p => (um && norm(p.nome) === um) || (ut && norm(p.nome) === ut));
+    if (pb) addS(pb, s);
+    const cp = [...camp.values()].find(c => ucp && norm(c.nome) === ucp);
+    if (cp) addS(cp, s);
+  }
+  const fin = m => [...m.values()].map(v => { derive(v); v.ativo = !!LAST_G_DATE && v.lastData === LAST_G_DATE; v.campList = [...v.camps].filter(Boolean); return v; });
+  return { criativos: fin(cri), publicos: fin(pub), campanhas: fin(camp) };
+}
+
+// ── Charts ──────────────────────────────────────────────────────────
+const C1 = 'rgba(255,107,43,0.85)', C2 = 'rgba(255,183,55,0.85)';
+function chart(id, cfg) {
+  if (typeof Chart === 'undefined') return;
+  if (CHARTS[id]) CHARTS[id].destroy();
+  const el = document.getElementById(id); if (!el) return;
+  cfg.options = Object.assign({
+    responsive: true, maintainAspectRatio: true,
+    plugins: { legend: { labels: { color: 'rgba(255,255,255,.6)', font: { size: 11 } } } },
+    scales: {
+      x: { ticks: { color: 'rgba(255,255,255,.45)', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.04)' } },
+      y: { ticks: { color: 'rgba(255,255,255,.45)', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.06)' }, beginAtZero: true },
+    }
+  }, cfg.options || {});
+  CHARTS[id] = new Chart(el, cfg);
+}
+const kpi = (label, val, cls = '', sub = '') => `<div class="kpi-card"><div class="kpi-label">${label}</div><div class="kpi-value ${cls}">${val}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ''}</div>`;
+const roasCls = v => !v ? '' : v >= 3 ? 'green' : v >= 1 ? 'yellow' : 'red';
+
+// ── Render ──────────────────────────────────────────────────────────
+function renderAll() {
+  const [f, t] = getRange();
+  const ndias = f && t ? Math.round((new Date(t) - new Date(f)) / 864e5) + 1 : 0;
+  document.getElementById('range-info').textContent = ndias ? `${DBR(f)} → ${DBR(t)} · ${ndias}d` : '';
+  const tot = blank();
+  GROWS.filter(r => inRange(r.data, f, t)).forEach(r => addG(tot, r));
+  const fs = SALES.filter(s => inRange(s.data, f, t)); fs.forEach(s => addS(tot, s));
+  derive(tot);
+  const dias = groupBy(d => d, f, t);
+  renderTrafego(tot, fs, dias); renderVisao(tot, fs, dias); renderCriPub(f, t); renderPeriodo(f, t);
+}
+
+function renderTrafego(T, fs, dias) {
+  const org = T.vendas - T.vendasTr, fatOrg = T.fat - T.fatTr;
+  document.getElementById('kpi-trafego').innerHTML = [
+    kpi('Investimento (Meta Ads)', BRL(T.inv), 'orange'),
+    kpi('Conversas iniciadas', NUM(T.conv), 'orange'),
+    kpi('Custo por conversa', BRL(T.cpconv)),
+    kpi('Fat. Tráfego (UTM)', BRL(T.fatTr), 'green', `${T.vendasTr} venda(s) com UTM Meta`),
+    kpi('Fat. Sem UTM / Orgânico', BRL(fatOrg), '', `${org} venda(s)`),
+    kpi('ROAS Total', X(T.roas), roasCls(T.roas), 'Faturamento total ÷ investimento'),
+    kpi('Vendas Total', NUM(T.vendas)),
+    kpi('CAC Total', BRL(T.cac)),
+    kpi('Ticket Médio', BRL(T.ticket)),
+    kpi('Cliques no link', NUM(T.cliques)),
+    kpi('Impressões', NUM(T.imp)),
+    kpi('CTR', PCT(T.ctr)),
+    kpi('CPC', BRL(T.cpc)),
+    kpi('CPM', BRL(T.cpm)),
+  ].join('');
+  document.getElementById('attr-info').innerHTML =
+    `As campanhas são de <b>mensagem</b> (Direct/WhatsApp): a venda fecha na conversa, então a maioria das compras chega <b>sem UTM</b> e aparece como "Sem UTM / Orgânico". Por isso o ROAS principal aqui é o <b>total</b> (todas as vendas ÷ investimento). Vendas que chegarem pelo Webhook com <code>utm_source=meta</code> entram como tráfego automaticamente. Faturamento = valor do produto, sem juros de parcelamento e já com cupom descontado.`;
+  const steps = [['Impressões', T.imp], ['Cliques no link', T.cliques], ['Conversas iniciadas', T.conv], ['Vendas', T.vendas]];
+  const mx = Math.max(...steps.map(s => s[1]), 1);
+  document.getElementById('funil-bars').innerHTML = steps.map(([l, v]) =>
+    `<div class="funil-bar-wrap"><div class="funil-label"><span>${l}</span><span style="font-family:'DM Mono',monospace">${NUM(v)}</span></div><div class="funil-bar-bg"><div class="funil-bar-fill" style="width:${Math.max(v ? 1.5 : 0, Math.sqrt(v / mx) * 100)}%"></div></div></div>`).join('') +
+    `<div style="font-size:10px;color:rgba(255,255,255,.3)">Barras em escala de raiz quadrada para as etapas finais ficarem visíveis.</div>`;
+  document.getElementById('funil-taxas').innerHTML = [
+    ['CTR (Impressões → Cliques)', PCT(T.ctr)],
+    ['Cliques → Conversas', PCT(div(T.conv, T.cliques))],
+    ['Conversas → Vendas', PCT(div(T.vendas, T.conv))],
+    ['Investimento por venda (CAC)', BRL(T.cac)],
+  ].map(([l, v]) => `<div class="taxa-item"><span>${l}</span><span class="taxa-val">${v}</span></div>`).join('');
+  const lbl = dias.map(d => DBR(d.key));
+  chart('ch-inv-conv', {
+    type: 'bar', data: { labels: lbl, datasets: [
+      { label: 'Investimento (R$)', data: dias.map(d => +d.inv.toFixed(2)), backgroundColor: C1, yAxisID: 'y' },
+      { label: 'Conversas', data: dias.map(d => d.conv), type: 'line', borderColor: C2, backgroundColor: C2, yAxisID: 'y1', tension: .3 }] },
+    options: { scales: { x: { ticks: { color: 'rgba(255,255,255,.45)', font: { size: 10 } }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: 'rgba(255,255,255,.45)' }, grid: { color: 'rgba(255,255,255,.06)' } }, y1: { position: 'right', beginAtZero: true, ticks: { color: 'rgba(255,255,255,.45)' }, grid: { display: false } } } }
+  });
+  chart('ch-cpconv', { type: 'line', data: { labels: lbl, datasets: [{ label: 'Custo/conversa (R$)', data: dias.map(d => d.conv ? +d.cpconv.toFixed(2) : null), borderColor: C1, backgroundColor: 'rgba(255,107,43,.15)', fill: true, tension: .3, spanGaps: true }] } });
+  document.getElementById('sales-count').textContent = `(${fs.length})`;
+  document.getElementById('sales-strip').innerHTML = fs.length ? fs.map(s => `
+    <div class="sale-card ${s.trafego ? 'trafego' : ''}">
+      <div class="sale-name">${s.trafego ? '✅' : '⭐'} ${esc(s.nome || '—')}</div>
+      <div class="sale-val">${BRL(s.fatTotal)}</div>
+      <div>📅 ${s.data.split('-').reverse().join('/')} · ${esc(s.pagamento || '—')}${+s.parcelas > 1 ? ' ' + s.parcelas + 'x' : ''}</div>
+      <div>🎟️ ${esc(s.oferta)}${s.cupom ? ' · cupom ' + esc(s.cupom) : ''}</div>
+      ${s.trafego ? `<div>🎨 ${esc(s.utmContent || '—')} · 👥 ${esc(s.utmMedium || s.utmTerm || '—')}</div>` : ''}
+      <div>📍 ${s.trafego ? 'Meta Ads' : (s.utmSource ? esc(s.utmSource) : 'Sem UTM')}</div>
+    </div>`).join('') : '<div style="color:rgba(255,255,255,.4);font-size:12px">Nenhuma venda aprovada no período.</div>';
+}
+
+function renderVisao(T, fs, dias) {
+  document.getElementById('kpi-visao').innerHTML = [
+    kpi('Investimento', BRL(T.inv), 'orange'),
+    kpi('Fat. Total', BRL(T.fat), 'green', 'valor do produto, sem juros'),
+    kpi('Fat. Líquido', BRL(T.fatLiq), '', 'após taxas da plataforma'),
+    kpi('ROAS Total', X(T.roas), roasCls(T.roas)),
+    kpi('Vendas Total', NUM(T.vendas)),
+    kpi('Tráfego (UTM)', NUM(T.vendasTr)),
+    kpi('Sem UTM / Orgânicas', NUM(T.vendas - T.vendasTr)),
+    kpi('Ticket Médio', BRL(T.ticket)),
+    kpi('CAC Total', BRL(T.cac)),
+    kpi('Custo por conversa', BRL(T.cpconv)),
+  ].join('');
+  const lbl = dias.map(d => DBR(d.key));
+  chart('ch-fat-inv', { type: 'bar', data: { labels: lbl, datasets: [
+    { label: 'Faturamento', data: dias.map(d => +d.fat.toFixed(2)), backgroundColor: C1 },
+    { label: 'Investimento', data: dias.map(d => +d.inv.toFixed(2)), backgroundColor: C2 }] } });
+  chart('ch-vendas', { type: 'bar', data: { labels: lbl, datasets: [{ label: 'Vendas', data: dias.map(d => d.vendas), backgroundColor: C1 }] }, options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1, color: 'rgba(255,255,255,.45)' }, grid: { color: 'rgba(255,255,255,.06)' } }, x: { ticks: { color: 'rgba(255,255,255,.45)', font: { size: 10 } }, grid: { display: false } } } } });
+  const rows = [...dias].reverse().map(d => `<tr><td>${d.key.split('-').reverse().join('/')}</td><td>${BRL(d.inv)}</td><td>${NUM(d.conv)}</td><td>${BRL(d.cpconv)}</td><td>${BRL(d.fat)}</td><td class="${roasCls(d.roas)}">${X(d.roas)}</td><td>${NUM(d.vendas)}</td><td>${NUM(d.vendasTr)}</td><td>${NUM(d.vendas - d.vendasTr)}</td><td>${BRL(d.ticket)}</td><td>${BRL(d.cac)}</td></tr>`).join('');
+  document.getElementById('tbl-dia').innerHTML = `<thead><tr><th>Data</th><th>Invest.</th><th>Conversas</th><th>Custo/Conv.</th><th>Fat. Total</th><th>ROAS</th><th>Compras</th><th>Tráfego</th><th>Sem UTM</th><th>Ticket Médio</th><th>CAC</th></tr></thead><tbody>${rows}
+    <tr class="total"><td>Total</td><td>${BRL(T.inv)}</td><td>${NUM(T.conv)}</td><td>${BRL(T.cpconv)}</td><td>${BRL(T.fat)}</td><td>${X(T.roas)}</td><td>${NUM(T.vendas)}</td><td>${NUM(T.vendasTr)}</td><td>${NUM(T.vendas - T.vendasTr)}</td><td>${BRL(T.ticket)}</td><td>${BRL(T.cac)}</td></tr></tbody>`;
+  // Campanhas
+  const [f, t] = getRange();
+  const { campanhas } = buildCriPubMaps(f, t);
+  campanhas.sort((a, b) => b.inv - a.inv);
+  document.getElementById('tbl-camp').innerHTML = `<thead><tr><th>Campanha</th><th>Invest.</th><th>Cliques</th><th>CTR</th><th>Conversas</th><th>Custo/Conv.</th></tr></thead><tbody>${campanhas.map(c => `<tr><td>${c.ativo ? '🟢' : '⚪'} ${esc(c.nome)}</td><td>${BRL(c.inv)}</td><td>${NUM(c.cliques)}</td><td>${PCT(c.ctr)}</td><td>${NUM(c.conv)}</td><td>${BRL(c.cpconv)}</td></tr>`).join('')}</tbody>`;
+  const grp = (fn) => { const m = new Map(); fs.forEach(s => { const k = fn(s) || '—'; if (!m.has(k)) m.set(k, { n: 0, fat: 0 }); const o = m.get(k); o.n++; o.fat += s.fatTotal; }); return [...m.entries()].sort((a, b) => b[1].fat - a[1].fat); };
+  const tblG = (id, title, list) => document.getElementById(id).innerHTML = `<thead><tr><th>${title}</th><th>Vendas</th><th>Faturamento</th><th>Ticket</th><th>% Fat.</th></tr></thead><tbody>${list.map(([k, o]) => `<tr><td>${esc(k)}</td><td>${o.n}</td><td>${BRL(o.fat)}</td><td>${BRL(div(o.fat, o.n))}</td><td>${PCT(div(o.fat, T.fat))}</td></tr>`).join('') || '<tr><td colspan="5">—</td></tr>'}</tbody>`;
+  tblG('tbl-oferta', 'Oferta', grp(s => s.oferta));
+  tblG('tbl-pag', 'Pagamento', grp(s => s.pagamento));
+}
+
+function setCriFilter(v, b) { criFilter = v; document.querySelectorAll('.cri-filter-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); renderCriPub(...getRange()); }
+function setCriSort(v, b) { criSort = v; document.querySelectorAll('.cri-sort-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); renderCriPub(...getRange()); }
+function setPubFilter(v, b) { pubFilter = v; document.querySelectorAll('.pub-filter-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); renderCriPub(...getRange()); }
+function setPubSort(v, b) { pubSort = v; document.querySelectorAll('.pub-sort-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); renderCriPub(...getRange()); }
+function sortList(list, key) {
+  const asc = key === 'cpc' || key === 'cpconv';
+  return list.sort((a, b) => {
+    let va = a[key] || 0, vb = b[key] || 0;
+    if (asc) { va = va || Infinity; vb = vb || Infinity; return va - vb; }
+    return vb - va;
+  });
+}
+function renderCriPub(f, t) {
+  const { criativos, publicos } = buildCriPubMaps(f, t);
+  const filt = (l, fl) => l.filter(c => c.inv > 0 || c.imp > 0).filter(c => fl === 'todos' || (fl === 'ativos' ? c.ativo : !c.ativo));
+  const cris = sortList(filt(criativos, criFilter), criSort);
+  document.getElementById('cri-grid').innerHTML = cris.map(c => `
+    <div class="cri-card ${c.ativo ? 'ativo' : ''}">
+      <div class="cri-card-header"><div class="cri-name">${esc(c.nome)}<div class="cri-camp">${c.campList.map(esc).join('<br>')}</div></div><span class="cri-badge ${c.ativo ? 'ativo' : 'inativo'}">${c.ativo ? 'Ativo' : 'Inativo'}</span></div>
+      <div class="cri-metrics">
+        <div class="cri-metric"><span class="cri-metric-label">Investimento</span><span class="cri-metric-val hl">${BRL(c.inv)}</span></div>
+        <div class="cri-metric"><span class="cri-metric-label">Conversas</span><span class="cri-metric-val hl">${NUM(c.conv)}</span></div>
+        <div class="cri-metric"><span class="cri-metric-label">Custo/Conversa</span><span class="cri-metric-val">${BRL(c.cpconv)}</span></div>
+        <div class="cri-metric"><span class="cri-metric-label">Impressões</span><span class="cri-metric-val">${NUM(c.imp)}</span></div>
+        <div class="cri-metric"><span class="cri-metric-label">CTR</span><span class="cri-metric-val">${PCT(c.ctr)}</span></div>
+        <div class="cri-metric"><span class="cri-metric-label">CPC</span><span class="cri-metric-val">${BRL(c.cpc)}</span></div>
+        <div class="cri-metric"><span class="cri-metric-label">Vendas (UTM)</span><span class="cri-metric-val">${NUM(c.vendas)}</span></div>
+        <div class="cri-metric"><span class="cri-metric-label">ROAS (UTM)</span><span class="cri-metric-val">${X(c.roas)}</span></div>
+      </div>
+      ${c.link ? `<a class="cri-link" href="${esc(c.link)}" target="_blank" rel="noopener">🔗 ${esc(c.link.replace('https://www.', ''))}</a>` : ''}
+    </div>`).join('') || '<div style="color:rgba(255,255,255,.4);font-size:12px">Nenhum criativo no período.</div>';
+  const head = `<thead><tr><th>Nome</th><th>Status</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>CPM</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas</th><th>Fat.</th><th>ROAS</th></tr></thead>`;
+  const row = c => `<tr><td>${esc(c.nome)}${c.campList.length === 1 ? ` <span style="color:rgba(255,255,255,.3);font-size:10px">· ${esc(c.campList[0])}</span>` : ''}</td><td>${c.ativo ? '🟢' : '⚪'}</td><td>${BRL(c.inv)}</td><td>${NUM(c.imp)}</td><td>${NUM(c.cliques)}</td><td>${PCT(c.ctr)}</td><td>${BRL(c.cpc)}</td><td>${BRL(c.cpm)}</td><td>${NUM(c.conv)}</td><td>${BRL(c.cpconv)}</td><td>${NUM(c.vendas)}</td><td>${BRL(c.fat)}</td><td>${X(c.roas)}</td></tr>`;
+  document.getElementById('tbl-cri').innerHTML = head + '<tbody>' + cris.map(row).join('') + '</tbody>';
+  const pubs = sortList(filt(publicos, pubFilter), pubSort);
+  document.getElementById('pub-grid').innerHTML = pubs.map(p => `
+    <div class="pub-card ${p.ativo ? 'ativo' : ''}">
+      <div class="pub-card-header"><div class="pub-name">${esc(p.nome)}<div class="cri-camp">${p.campList.map(esc).join('<br>')}</div></div><span class="cri-badge ${p.ativo ? 'ativo' : 'inativo'}">${p.ativo ? 'Ativo' : 'Inativo'}</span></div>
+      <div class="pub-metrics">
+        <div class="pub-metric"><div class="pub-metric-val">${BRL(p.inv)}</div><div class="pub-metric-lbl">Investimento</div></div>
+        <div class="pub-metric"><div class="pub-metric-val">${NUM(p.conv)}</div><div class="pub-metric-lbl">Conversas</div></div>
+        <div class="pub-metric"><div class="pub-metric-val">${BRL(p.cpconv)}</div><div class="pub-metric-lbl">Custo/Conv.</div></div>
+        <div class="pub-metric"><div class="pub-metric-val neutral">${PCT(p.ctr)}</div><div class="pub-metric-lbl">CTR</div></div>
+        <div class="pub-metric"><div class="pub-metric-val neutral">${BRL(p.cpc)}</div><div class="pub-metric-lbl">CPC</div></div>
+        <div class="pub-metric"><div class="pub-metric-val neutral">${NUM(p.vendas)}</div><div class="pub-metric-lbl">Vendas (UTM)</div></div>
+      </div>
+    </div>`).join('') || '<div style="color:rgba(255,255,255,.4);font-size:12px">Nenhum público no período.</div>';
+  document.getElementById('tbl-pub').innerHTML = head + '<tbody>' + pubs.map(row).join('') + '</tbody>';
+}
+
+function renderPeriodo(f, t) {
+  const tbl = (id, list, lblFn) => {
+    document.getElementById(id).innerHTML = `<thead><tr><th>Período</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas</th><th>Fat.</th><th>ROAS</th><th>CAC</th></tr></thead><tbody>${[...list].reverse().map(w => `<tr><td>${lblFn(w.key)}</td><td>${BRL(w.inv)}</td><td>${NUM(w.imp)}</td><td>${NUM(w.cliques)}</td><td>${PCT(w.ctr)}</td><td>${BRL(w.cpc)}</td><td>${NUM(w.conv)}</td><td>${BRL(w.cpconv)}</td><td>${NUM(w.vendas)}</td><td>${BRL(w.fat)}</td><td class="${roasCls(w.roas)}">${X(w.roas)}</td><td>${BRL(w.cac)}</td></tr>`).join('')}</tbody>`;
+  };
+  const wkLbl = k => { const e = new Date(k + 'T12:00:00'); e.setDate(e.getDate() + 6); return `${DBR(k)} – ${DBR(e.toISOString().slice(0, 10))}`; };
+  const sem = groupBy(weekKey, f, t);
+  tbl('tbl-sem', sem, wkLbl);
+  const sl = sem.map(w => wkLbl(w.key));
+  chart('ch-sem-inv', { type: 'bar', data: { labels: sl, datasets: [{ label: 'Investimento', data: sem.map(w => +w.inv.toFixed(2)), backgroundColor: C1 }] } });
+  chart('ch-sem-ctr', { type: 'line', data: { labels: sl, datasets: [{ label: 'CTR (%)', data: sem.map(w => +(w.ctr * 100).toFixed(2)), borderColor: C2, backgroundColor: C2, tension: .3 }] } });
+  chart('ch-sem-conv', { type: 'bar', data: { labels: sl, datasets: [{ label: 'Conversas', data: sem.map(w => w.conv), backgroundColor: C2 }] } });
+  chart('ch-sem-vendas', { type: 'bar', data: { labels: sl, datasets: [{ label: 'Vendas', data: sem.map(w => w.vendas), backgroundColor: C1 }] } });
+  const mesLbl = k => MESES[+k.slice(5, 7) - 1] + '/' + k.slice(0, 4);
+  const mes = groupBy(d => d.slice(0, 7), f, t);
+  tbl('tbl-mes', mes, mesLbl);
+  const ml = mes.map(m => mesLbl(m.key));
+  chart('ch-mes-inv', { type: 'bar', data: { labels: ml, datasets: [{ label: 'Investimento', data: mes.map(m => +m.inv.toFixed(2)), backgroundColor: C1 }] } });
+  chart('ch-mes-ctr', { type: 'line', data: { labels: ml, datasets: [{ label: 'CTR (%)', data: mes.map(m => +(m.ctr * 100).toFixed(2)), borderColor: C2, backgroundColor: C2, tension: .3 }] } });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.title = CONFIG.PRODUTO + ' · ' + CONFIG.CLIENTE + ' — Jamelli GT';
+  document.getElementById('brand-title').textContent = '📦 ' + CONFIG.PRODUTO + ' · ' + CONFIG.CLIENTE;
+  loadData();
+});
+</script>
+</body>
+</html>
