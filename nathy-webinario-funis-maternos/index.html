@@ -229,6 +229,7 @@ const CONFIG = {
   SHEET_ID:          '1fmf1mic4HcFBMlM2RhqLi88ExZYEPgSBBI7bNkKKspI',
   GERENCIADOR_SHEET: 'Gerenciador Funis',
   WEBHOOK_SHEET:     'Vendas Funis',
+  WEBHOOK_GID:       '1881685428',   // aba Vendas Funis: lida pelo export CSV (texto puro), para não perder linhas com formatos misturados
   DATA_MINIMA:       '2026-11-27',
   PRODUTO_KEYWORDS:  ['funis maternos'],
   PRODUTO_PRECO_BASE: 29.90,
@@ -331,6 +332,21 @@ async function fetchSheetCSV(sheetName){
   }catch(e){ clearTimeout(timeout); if(e.name==='AbortError') throw new Error(`Timeout ao carregar "${sheetName}".`); throw e; }
 }
 
+// A aba de vendas mistura dois formatos (6 linhas antigas coladas à mão + linhas do webhook).
+// O gviz tipa cada coluna pelo formato da maioria e apaga as células do outro formato.
+// O export CSV devolve tudo como texto, sem perder linha. Se falhar, volta para o gviz.
+async function fetchSheetRawCSV(gid,sheetName){
+  const url=`https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/export?format=csv&gid=${gid}&t=${Date.now()}`;
+  const controller=new AbortController(); const timeout=setTimeout(()=>controller.abort(),20000);
+  try{
+    const resp=await fetch(url,{signal:controller.signal}); clearTimeout(timeout);
+    if(!resp.ok) throw new Error('HTTP '+resp.status);
+    const text=await resp.text();
+    if(text.includes('Signin')||text.includes('accounts.google')||/^\s*</.test(text)) throw new Error('login');
+    return text;
+  }catch(e){ clearTimeout(timeout); console.warn('[Dash] export CSV falhou, usando gviz:',e.message); return fetchSheetCSV(sheetName); }
+}
+
 // ───────────────────────── processamento ─────────────────────────
 function processGerenciador(rows){
   const hdr=rows[0]||[]; const G={};
@@ -404,7 +420,7 @@ async function loadData(){
   const eb=document.getElementById('err-box'); eb.style.display='none';
   try{
     document.getElementById('loading-msg').textContent='Carregando gerenciador...';
-    const [gTxt,wTxt]=await Promise.all([fetchSheetCSV(CONFIG.GERENCIADOR_SHEET),fetchSheetCSV(CONFIG.WEBHOOK_SHEET)]);
+    const [gTxt,wTxt]=await Promise.all([fetchSheetCSV(CONFIG.GERENCIADOR_SHEET),fetchSheetRawCSV(CONFIG.WEBHOOK_GID,CONFIG.WEBHOOK_SHEET)]);
     document.getElementById('loading-msg').textContent='Processando...';
     GROWS=processGerenciador(parseCSV(gTxt));
     const {sales,diag}=processSales(parseCSV(wTxt));
@@ -494,7 +510,12 @@ function renderTrafego(f,t){
   ].map(([l,v])=>`<div class="taxa-item"><span>${l}</span><span class="taxa-val">${v}</span></div>`).join('');
   // por campanha
   const camps={}; rows.forEach(r=>{const c=camps[r.campaign]||(camps[r.campaign]={rows:[],v:0,f:0}); c.rows.push(r);});
-  sl.filter(s=>s.trafego).forEach(s=>{const c=camps[s.utmCampaign]||(camps[s.utmCampaign]={rows:[],v:0,f:0}); c.v++; c.f+=s.fatTotal;});
+  // A UTM da Eduzz traz o nome da campanha sem o sufixo que vem depois no Meta (ex.: " cap121226").
+  // Liga a venda à campanha de nome igual; se não houver, à campanha cujo nome começa pela UTM.
+  const campKey=u=>{ if(camps[u]) return u; const nu=norm(u); let best=null;
+    for(const k of Object.keys(camps)){ const nk=norm(k); if(nk===nu) return k; if(nu&&nk.startsWith(nu+' ')&&(!best||k.length<best.length)) best=k; }
+    return best||u; };
+  sl.filter(s=>s.trafego).forEach(s=>{const k=campKey(s.utmCampaign); const c=camps[k]||(camps[k]={rows:[],v:0,f:0}); c.v++; c.f+=s.fatTotal;});
   let h='<tr><th>Campanha</th><th>Invest.</th><th>Impr.</th><th>CPM</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>Visitas</th><th>Custo/Visita</th><th>Vendas</th><th>Custo/Venda</th><th>Fat.</th><th>ROAS</th></tr>';
   Object.entries(camps).sort((x,y)=>aggRows(y[1].rows).inv-aggRows(x[1].rows).inv).forEach(([n,c])=>{const g=aggRows(c.rows);
     h+=`<tr><td>${esc(n)}</td><td>${BRL(g.inv)}</td><td>${INT(g.imp)}</td><td>${BRL(div(g.inv,g.imp)*1000)}</td><td>${INT(g.cliques)}</td><td>${PCT(div(g.cliques,g.imp))}</td><td>${BRL(div(g.inv,g.cliques))}</td><td>${INT(g.pv)}</td><td>${BRL(div(g.inv,g.pv))}</td><td>${c.v||'—'}</td><td>${BRL(div(g.inv,c.v))}</td><td>${BRL(c.f)}</td><td>${X(div(c.f,g.inv))}</td></tr>`;});
