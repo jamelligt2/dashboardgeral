@@ -107,6 +107,7 @@ tr.total td{font-weight:700;background:rgba(255,107,43,.07);color:#ff6b2b}
 @media(max-width:600px){.cri-grid{grid-template-columns:1fr}.chart-grid-2x2{grid-template-columns:1fr}.funil-section{grid-template-columns:1fr}.content{padding:18px 14px}.topbar{padding:12px 14px}.tabs{padding:0 14px}}
 .cri-sub{font-size:9.5px;font-weight:400;color:rgba(255,255,255,.45);margin-top:2px;line-height:1.3}
 .cri-prev{display:block;margin-top:6px;background:rgba(255,107,43,.12);border:1px solid rgba(255,107,43,.35);color:#ff8a57;font-size:10px;font-weight:600;padding:4px 9px;border-radius:6px;cursor:pointer;font-family:inherit}
+.cri-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.cri-btns .cri-prev{margin-top:0;text-decoration:none;display:inline-block}
 .cri-prev:hover{background:rgba(255,107,43,.22)}
 .cri-modal{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:16px}
 .cri-modal.open{display:flex}
@@ -115,6 +116,7 @@ tr.total td{font-weight:700;background:rgba(255,107,43,.07);color:#ff6b2b}
 .cri-modal-x{position:absolute;top:4px;right:10px;background:none;border:0;color:#fff;font-size:24px;cursor:pointer;line-height:1}
 .cri-modal-msg{font-size:11px;color:rgba(255,255,255,.6);margin-top:10px;line-height:1.5}
 .cri-modal-msg a{color:#ff8a57}
+#ver-tag{position:fixed;right:8px;bottom:6px;font:10px/1 'DM Mono',monospace;color:rgba(255,255,255,.28);z-index:5;pointer-events:none}
 </style>
 </head>
 <body>
@@ -140,7 +142,8 @@ tr.total td{font-weight:700;background:rgba(255,107,43,.07);color:#ff6b2b}
     <button class="preset-btn" onclick="setPreset(7,this)">7d</button>
     <button class="preset-btn" onclick="setPreset(14,this)">14d</button>
     <button class="preset-btn" onclick="setPreset(30,this)">30d</button>
-    <button class="preset-btn active" id="btn-all" onclick="setPreset('all',this)">Tudo</button>
+    <button class="preset-btn active" id="btn-ed" onclick="setPreset('ed',this)">Desde 24/11</button>
+    <button class="preset-btn" id="btn-all" onclick="setPreset('all',this)">Tudo</button>
     <span class="range-info" id="range-info"></span>
     <button class="preset-btn" onclick="loadData()" style="margin-left:4px">🔄 Atualizar</button>
   </div>
@@ -181,7 +184,8 @@ const CONFIG = {
   SHEET_ID: '1GXdEm9hQ7v-RJzWA8SJvN1kIbxNzz7LPEj_PWipLjOI',
   GERENCIADOR_SHEET: 'Gerenciador',
   WEBHOOK_SHEET: 'Webhook',
-  DATA_MINIMA: '2026-11-03',  // início das campanhas do Desafio (investimento e vendas antes disso ficam de fora)
+  DATA_MINIMA: '2026-11-03',
+  INICIO_PADRAO: '2026-11-24',  // período que o dash abre por padrão (botão "Desde 24/11"); datas anteriores seguem disponíveis em "Tudo" ou no calendário  // início das campanhas do Desafio (investimento e vendas antes disso ficam de fora)
 
   // ── Produto ───────────────────────────────────────────────────────
   PRODUTO_KEYWORDS: ['corrimento zero', 'desafio corrimento'],
@@ -199,6 +203,9 @@ const CONFIG = {
   // Aba " Webhook_orderbumps": histórico de 03/11 a 17/11 colado à mão (export da Greenn, linhas 2-22)
   // + vendas novas gravadas pelo Stract logo abaixo. Lida pelo gid (a leitura por nome erra colunas de tipo misto).
   BUMPS_TABS: [{nome: ' Webhook_orderbumps', gid: '2078614432'}],
+  // ── Checkouts: Greenn (aba Webhook) + Hotmart (aba "webhook hotmart"), lidos juntos ──
+  HOTMART_TAB: {nome: 'webhook hotmart', gid: '1918944762'},
+  HOTMART_VALOR_MINIMO: 5,    // ignora a oferta de R$ 1 (cód. yxv6r23q) nas vendas; ponha 0 para contar tudo
   // venda do Desafio (código Greenn) -> linha histórica manual da planilha Webhook
   BUMPS_ALIAS: { '10576891': 'hist-20261116-58', '10576895': 'hist-20261116-59' },
 
@@ -212,6 +219,47 @@ const CONFIG = {
 
   // ── Tráfego pago: valores de UTM Source aceitos ───────────────────
   TRAFEGO_SOURCES: ['metaads'],   // normalizado (minúsculas, sem espaço/_/-)
+  // Alguns anúncios (campanha [DF-JGT]) mandam na UTM só o ID do anúncio, sem o nome.
+  // Aqui o ID vira nome + campanha + conjunto. Anúncio novo: acrescente uma linha (ID: [nome, campanha, conjunto]).
+  // Link de reserva por nome do anúncio: usado quando o Gerenciador não traz o link (ex.: anúncio reprovado, sem permalink do Instagram).
+  // Anúncio novo sem link: acrescente uma linha  NOME: 'https://www.facebook.com/<ID_PAGINA>/posts/<ID_POST>'  (vem do effective_object_story_id do criativo).
+  LINKS_EXTRA: {
+    'ADV02': 'https://www.facebook.com/106433448148900/posts/1580456537460101',
+    'ADE13': 'https://www.facebook.com/106433448148900/posts/1584717173700704',
+    'ADE03': 'https://www.facebook.com/106433448148900/posts/1580137814158640',
+    '006': 'https://www.facebook.com/106433448148900/posts/1562608252578263',
+    '007': 'https://www.facebook.com/106433448148900/posts/1562608269244928',
+    '002': 'https://www.facebook.com/106433448148900/posts/1562608302578258'
+  },
+  AD_IDS: {
+    "120258464888040339": ["001", "Desafio [CAMPANHAS DE VENDAS] CBO [24/11]", "00 - Alimentação orgânica"],
+    "120258677242810339": ["001", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 2] [24/11]", "00 - Alimentação orgânica"],
+    "120258497924080339": ["001", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 1] [24/11]", "00 - Alimentação orgânica"],
+    "120258764111090339": ["ADV02", "Desafio [CAMPANHAS DE VENDAS] CBO [24/11]", "00 - Alimentação orgânica"],
+    "120258497932530339": ["007", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 1] [24/11]", "00 - Alimentação orgânica"],
+    "120258760905780339": ["ADV05", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 2] [24/11]", "00 - Alimentação orgânica"],
+    "120258677229000339": ["001 - estático todos", "Desafio [CAMPANHAS DE VENDAS] CBO [ESTÁTICO] [24/11]", "00 - Alimentação orgânica"],
+    "120258760765330339": ["ADV04", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 2] [24/11]", "00 - Alimentação orgânica"],
+    "120258497932590339": ["002", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 1] [24/11]", "00 - Alimentação orgânica"],
+    "120258759710380339": ["ADE03", "[DF-JGT] [CAMPANHAS DE VENDAS] [24/11]", "00 - Alimentação orgânica"],
+    "120258497932580339": ["003", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 1] [24/11]", "00 - Alimentação orgânica"],
+    "120258824931050339": ["ADE12", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 2] [24/11]", "00 - Alimentação orgânica"],
+    "120258828329970339": ["ADE15", "[DF-JGT] [CAMPANHAS DE VENDAS] [24/11]", "00 - Alimentação orgânica"],
+    "120258759716800339": ["ADE04", "[DF-JGT] [CAMPANHAS DE VENDAS] [24/11]", "00 - Alimentação orgânica"],
+    "120258759449080339": ["ADE01", "[DF-JGT] [CAMPANHAS DE VENDAS] [24/11]", "00 - Alimentação orgânica"],
+    "120258677242860339": ["003", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 2] [24/11]", "00 - Alimentação orgânica"],
+    "120258824922180339": ["ADE11", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 2] [24/11]", "00 - Alimentação orgânica"],
+    "120258497932540339": ["006", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 1] [24/11]", "00 - Alimentação orgânica"],
+    "120258824827520339": ["ADE09", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 2] [24/11]", "00 - Alimentação orgânica"],
+    "120258759688590339": ["ADE02", "[DF-JGT] [CAMPANHAS DE VENDAS] [24/11]", "00 - Alimentação orgânica"],
+    "120258497932560339": ["005", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 1] [24/11]", "00 - Alimentação orgânica"],
+    "120258824902210339": ["ADE10", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 2] [24/11]", "00 - Alimentação orgânica"],
+    "120258828326460339": ["ADE14", "[DF-JGT] [CAMPANHAS DE VENDAS] [24/11]", "00 - Alimentação orgânica"],
+    "120258497932550339": ["008", "Desafio [CAMPANHAS DE VENDAS] CBO [ESCALA 1] [24/11]", "00 - Alimentação orgânica"],
+    "120258828318910339": ["ADE13", "[DF-JGT] [CAMPANHAS DE VENDAS] [24/11]", "00 - Alimentação orgânica"],
+    "120258870046030339": ["ADV06", "[DF-JGT] [CAMPANHAS DE VENDAS] [24/11]", "00 - Legumes"],
+    "120258870096900339": ["ADV07", "[DF-JGT] [CAMPANHAS DE VENDAS] [24/11]", "00 - Legumes"]
+  },
 
   // ── Colunas do Webhook (por nome de cabeçalho) — schema flat ──────
   W: {
@@ -230,6 +278,7 @@ const CONFIG = {
 
 // ───────────────────────── utilitários ─────────────────────────
 const $ = id => document.getElementById(id);
+const nomeAd = s => { const t = String(s == null ? '' : s).trim(); return /^\d{1,2}$/.test(t) ? t.padStart(3, '0') : t; };
 const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 const fmtBRL = v => (v == null || isNaN(v) || v === 0) ? '—' : 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const fmtBRL0 = v => (v == null || isNaN(v)) ? '—' : 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -311,7 +360,7 @@ async function fetchSheetGid(gid, nomeReserva) {
 // ───────────────────────── processamento ─────────────────────────
 let GROWS = [], SALES = [], DIAS = [], DIAG = {};
 const isTrafego = s => CONFIG.TRAFEGO_SOURCES.includes((s.utmSource || '').toLowerCase().replace(/[\s_-]/g, ''));
-const isPaused = s => String(s || '').toUpperCase().includes('PAUSED');
+const isPaused = s => /PAUSED|DISAPPROVED|ARCHIVED|DELETED/i.test(String(s || ''));   // reprovado/arquivado também não está rodando
 
 function processGerenciador(rows) {
   if (rows.length < 2) return [];
@@ -324,7 +373,7 @@ function processGerenciador(rows) {
     const data = parseDate(g('date')); if (!data) continue;
     if (CONFIG.DATA_MINIMA && data < CONFIG.DATA_MINIMA) continue;
     out.push({
-      data, campanha: g('campaign'), adset: g('adset'), ad: g('ad'), link: g('link'),
+      data, campanha: g('campaign'), adset: g('adset'), ad: nomeAd(g('ad')), link: g('link'),
       inv: money(g('inv')), reach: money(g('reach')), imp: money(g('imp')), cliques: money(g('cliques')),
       pv: money(g('pv')), ck: money(g('ck')),
       sCamp: g('statusCampaign'), sSet: g('statusAdset'), sAd: g('statusAd')
@@ -409,8 +458,19 @@ function processSales(rows) {
     // UTMs novas vêm como "nome|id" (e o conteúdo com "::código"): limpa para casar com o Gerenciador
     const rawSrc = s.utmSource, rawCamp = s.utmCampaign;
     const limpa = v => String(v || '').split('::')[0].split('|')[0].trim();
+    const rawMed = s.utmMedium;
     s.utmCampaign = limpa(s.utmCampaign); s.utmMedium = limpa(s.utmMedium); s.utmContent = limpa(s.utmContent);
-    s.trafego = isTrafego(s) || /^fb/i.test(String(rawSrc || '').trim()) || /\|\d{10,}/.test(String(rawCamp || ''));
+    // UTM só com o ID do anúncio: troca pelo nome (e campanha/conjunto) e conta como tráfego pago
+    const idAd = /^\d{12,}$/.test(s.utmContent) ? s.utmContent : '';
+    const ref = idAd && CONFIG.AD_IDS[idAd];
+    if (ref) {
+      s.utmContent = ref[0];
+      if (!s.utmCampaign || /^\d{8,}$/.test(s.utmCampaign)) s.utmCampaign = ref[1];
+      if (!s.utmMedium || /^(paid|\d+)$/i.test(s.utmMedium)) s.utmMedium = ref[2];
+    }
+    if (grp.hist) { if (!rawSrc) s.utmSource = 'metaads'; if (!s.utmMedium) s.utmMedium = '00 - Alimentação orgânica'; }
+    s.utmContent = nomeAd(s.utmContent);
+    s.trafego = !!grp.hist || isTrafego(s) || /^fb/i.test(String(rawSrc || '').trim()) || /\|\d{10,}/.test(String(rawCamp || '')) || !!idAd || /^paid$/i.test(String(rawMed || '').trim());
     diag.fontes[s.utmSource || '(vazio)'] = (diag.fontes[s.utmSource || '(vazio)'] || 0) + 1;
     diag.vendas++;
     sales.push(s);
@@ -535,12 +595,13 @@ function groupBy(from, to, rowKey, saleKey) {
   gs.forEach(r => {
     const nome = r[rowKey] || '(sem nome)';
     const k = comp ? r.campanha + '\u0001' + r.adset + '\u0001' + nome : nome;
-    if (!m.has(k)) m.set(k, {nome, camp: r.campanha, set: r.adset, sub: '', inv: 0, imp: 0, cliques: 0, pv: 0, ck: 0, link: '', ativo: false, ultima: '', nV: 0, fat: 0});
+    if (!m.has(k)) m.set(k, {nome, camp: r.campanha, set: r.adset, sub: '', inv: 0, imp: 0, cliques: 0, pv: 0, ck: 0, link: '', ativo: false, reprov: false, ultima: '', nV: 0, fat: 0});
     const o = m.get(k);
     o.inv += r.inv; o.imp += r.imp; o.cliques += r.cliques; o.pv += r.pv; o.ck += r.ck;
     if (r.link && !o.link) o.link = r.link;
-    if (r.data >= o.ultima) { o.ultima = r.data; o.ativo = !isPaused(r.sAd) && !isPaused(r.sSet) && !isPaused(r.sCamp) && (r.sAd || r.sSet || r.sCamp); }
+    if (r.data >= o.ultima) { o.ultima = r.data; o.ativo = !isPaused(r.sAd) && !isPaused(r.sSet) && !isPaused(r.sCamp) && (r.sAd || r.sSet || r.sCamp); o.reprov = /DISAPPROVED/i.test(String(r.sAd || '')); }
   });
+  if (comp) m.forEach(o => { if (!o.link) o.link = (CONFIG.LINKS_EXTRA || {})[String(o.nome).trim()] || ''; });
   if (comp) {
     const cnt = new Map();
     m.forEach(o => { const n = nzf(o.nome); cnt.set(n, (cnt.get(n) || 0) + 1); });
@@ -681,15 +742,15 @@ function renderGrupo(tab, state, prefix, rowKey, saleKey, titulo, from, to) {
   h += `<div class="ob-info">Vendas atribuídas pela UTM (${saleKey === 'utmContent' ? 'UTM Content = nome do anúncio' : 'UTM Medium = nome do conjunto'}). ${sem ? `${sem} venda(s) de tráfego sem correspondência com ${titulo} do período.` : (amb ? '' : 'Todas as vendas de tráfego casaram.')}${amb ? ` ${amb} venda(s) de tráfego com criativo de mesmo nome em mais de uma campanha e sem a campanha na UTM (utm_campaign), por isso não foram separadas.` : ''}</div>`;
   if (!list.length) { $(tab).innerHTML = h + `<div class="ob-info">Sem dados no período.</div>`; return; }
   const cards = list.map(o => `<div class="${prefix === 'cri' ? 'cri-card' : 'pub-card'} ${o.ativo ? 'ativo' : ''}">` +
-    `<div class="${prefix === 'cri' ? 'cri-card-header' : 'pub-card-header'}"><div class="${prefix === 'cri' ? 'cri-name' : 'pub-name'}">${esc(o.nome)}${o.sub ? `<div class="cri-sub">${esc(o.sub)}</div>` : ''}</div><span class="cri-badge ${o.ativo ? 'ativo' : 'inativo'}">${o.ativo ? 'Ativo' : 'Inativo'}</span></div>` +
+    `<div class="${prefix === 'cri' ? 'cri-card-header' : 'pub-card-header'}"><div class="${prefix === 'cri' ? 'cri-name' : 'pub-name'}">${esc(o.nome)}${o.sub ? `<div class="cri-sub">${esc(o.sub)}</div>` : ''}</div><span class="cri-badge ${o.ativo ? 'ativo' : 'inativo'}">${o.ativo ? 'Ativo' : (o.reprov ? 'Reprovado' : 'Inativo')}</span></div>` +
     `<div class="cri-metrics">` +
     [['Invest.', fmtBRL(o.inv), ''], ['Vendas', fmtInt(o.nV), ''], ['Custo/ingresso', fmtBRL(o.custo), cls(o.custo)], ['ROAS', fmtX(o.roas), ''], ['CTR', fmtPct(o.ctr), ''], ['CPC', fmtBRL(o.cpc), '']]
       .map(([l, v, c]) => `<div class="cri-metric"><span class="cri-metric-label">${l}</span><span class="cri-metric-val ${c} ${l === 'Custo/ingresso' ? 'hl' : ''}">${v}</span></div>`).join('') + `</div>` +
-    (o.link ? `<a class="cri-link" href="${esc(o.link)}" target="_blank" rel="noopener">Ver anúncio ↗</a>` : '') +
-    (prefix === 'cri' && igInfo(o.link) ? `<button class="cri-prev" data-link="${esc(o.link)}" onclick="verCriativo(this.dataset.link)">🖼 Ver criativo</button>` : '') + `</div>`).join('');
+    (o.link ? `<div class="cri-btns"><a class="cri-prev cri-open" href="${esc(o.link)}" target="_blank" rel="noopener">🔗 Ver anúncio</a>` +
+      (prefix === 'cri' ? (igInfo(o.link) ? `<button class="cri-prev" data-link="${esc(o.link)}" onclick="verCriativo(this.dataset.link)">🖼 Ver criativo</button>` : `<a class="cri-prev cri-open" href="${esc(o.link)}" target="_blank" rel="noopener">🖼 Ver criativo</a>`) : '') + `</div>` : '') + `</div>`).join('');
   h += `<div class="${prefix === 'cri' ? 'cri-grid' : 'pub-grid'}">${cards}</div>`;
   h += `<div class="tbl-wrap"><table><thead><tr><th>${titulo}</th><th>Status</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>PV</th><th>Checkouts</th><th>Vendas</th><th>Fat.</th><th>Custo/ingresso</th><th>ROAS</th></tr></thead><tbody>` +
-    list.map(o => `<tr><td>${esc(o.nome)}${o.sub ? `<div class="cri-sub">${esc(o.sub)}</div>` : ''}</td><td>${o.ativo ? 'Ativo' : 'Inativo'}</td><td>${fmtBRL(o.inv)}</td><td>${fmtInt(o.imp)}</td><td>${fmtInt(o.cliques)}</td><td>${fmtPct(o.ctr)}</td><td>${fmtBRL(o.cpc)}</td><td>${fmtInt(o.pv)}</td><td>${fmtInt(o.ck)}</td><td>${fmtInt(o.nV)}</td><td>${fmtBRL(o.fat)}</td><td class="${cls(o.custo)}">${fmtBRL(o.custo)}</td><td>${fmtX(o.roas)}</td></tr>`).join('') + `</tbody></table></div>`;
+    list.map(o => `<tr><td>${esc(o.nome)}${o.sub ? `<div class="cri-sub">${esc(o.sub)}</div>` : ''}</td><td>${o.ativo ? 'Ativo' : (o.reprov ? 'Reprovado' : 'Inativo')}</td><td>${fmtBRL(o.inv)}</td><td>${fmtInt(o.imp)}</td><td>${fmtInt(o.cliques)}</td><td>${fmtPct(o.ctr)}</td><td>${fmtBRL(o.cpc)}</td><td>${fmtInt(o.pv)}</td><td>${fmtInt(o.ck)}</td><td>${fmtInt(o.nV)}</td><td>${fmtBRL(o.fat)}</td><td class="${cls(o.custo)}">${fmtBRL(o.custo)}</td><td>${fmtX(o.roas)}</td></tr>`).join('') + `</tbody></table></div>`;
   $(tab).innerHTML = h;
 }
 function igInfo(u) { const m = String(u || '').match(/instagram\.com\/(p|reel|tv)\/([\w-]+)/i); return m ? {t: m[1].toLowerCase(), c: m[2]} : null; }
@@ -726,15 +787,18 @@ function periodoTabela(tab, key, titulo, from, to) {
 
 // ───────────────────────── filtro de data / abas ─────────────────────────
 function allDates() { return [...GROWS.map(r => r.data), ...SALES.map(s => s.data)].filter(Boolean).sort(); }
+let PRESET = 'ed';
 function setPreset(days, btn) {
+  PRESET = days;
   document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active')); if (btn) btn.classList.add('active');
   const ds = allDates(); if (!ds.length) { renderAll(); return; }
   const first = ds[0], last = ds[ds.length - 1];
   if (days === 'all') { $('dateFrom').value = first; $('dateTo').value = last; }
+  else if (days === 'ed') { const ini = CONFIG.INICIO_PADRAO || first; $('dateFrom').value = ini < first ? first : ini; $('dateTo').value = last; }
   else { const e = new Date(last + 'T00:00:00'); e.setDate(e.getDate() - (days - 1)); const f = e.toISOString().slice(0, 10); $('dateFrom').value = f < first ? first : f; $('dateTo').value = last; }
   renderAll();
 }
-function onDateChange() { document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active')); renderAll(); }
+function onDateChange() { PRESET = null; document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active')); renderAll(); }
 function showTab(id, el) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); el.classList.add('active');
   document.querySelectorAll('.content').forEach(c => c.classList.remove('active')); $('tab-' + id).classList.add('active');
@@ -755,18 +819,39 @@ async function loadData() {
   try {
     if (!CONFIG.SHEET_ID || CONFIG.SHEET_ID.startsWith('COLE_AQUI')) throw new Error('Falta configurar o ID da planilha (CONFIG.SHEET_ID).');
     $('loading-msg').textContent = 'Carregando Gerenciador...';
-    const g = parseCSV(await fetchSheetCSV(CONFIG.GERENCIADOR_SHEET));
+    const g = parseCSV(await fetchSheetGid('0', CONFIG.GERENCIADOR_SHEET));
     $('loading-msg').textContent = 'Carregando vendas...';
-    const w = parseCSV(await fetchSheetCSV(CONFIG.WEBHOOK_SHEET));
+    const w = parseCSV(await fetchSheetGid('541936916', CONFIG.WEBHOOK_SHEET));
     GROWS = processGerenciador(g);
     const r = processSales(w);
+    r.sales.forEach(x => { x.fonte = 'Greenn'; });
+    // Hotmart (mesmo layout de cabeçalho; falha na aba não derruba o dash)
+    let hmRes = null, hmIgn = 0;
+    try {
+      $('loading-msg').textContent = 'Carregando vendas Hotmart...';
+      const hm = parseCSV(await fetchSheetGid(CONFIG.HOTMART_TAB.gid, CONFIG.HOTMART_TAB.nome));
+      if (hm.length > 1) {
+        hmRes = processSales(hm);
+        const vistos = new Set(r.sales.map(x => x.fatura).filter(Boolean));
+        hmRes.sales = hmRes.sales.filter(x => {
+          if (x.fatTotal < (CONFIG.HOTMART_VALOR_MINIMO || 0)) { hmIgn++; return false; }
+          if (x.fatura && vistos.has(x.fatura)) return false;
+          return true;
+        });
+        hmRes.sales.forEach(x => { x.fonte = 'Hotmart'; });
+        r.sales.push(...hmRes.sales);
+        r.diag.hotmart = {vendas: hmRes.sales.length, ignoradasValorBaixo: hmIgn, linhas: hmRes.diag.linhas};
+        r.diag.vendas += hmRes.sales.length;
+        for (const [k, v] of Object.entries(hmRes.diag.fontes)) r.diag.fontes[k] = (r.diag.fontes[k] || 0) + v;
+      }
+    } catch (e) { r.diag.hotmartErro = e.message; console.warn('[Elaine] aba Hotmart', e); }
     $('loading-msg').textContent = 'Carregando order bumps...';
     const bumpRows = (await Promise.all(CONFIG.BUMPS_TABS.map(async tb => { try { return parseBumps(parseCSV(await fetchSheetGid(tb.gid, tb.nome))); } catch (e) { return null; } }))).filter(Boolean).flat();
     BUMPS_STAT = anexarBumps(r.sales, bumpRows);
     SALES = r.sales.sort((a, b) => b.data.localeCompare(a.data)); DIAG = r.diag;
     DIAS = diasTable('', '');
-    const keep = $('dateFrom').value && $('dateTo').value && document.querySelector('.preset-btn.active') === null;
-    if (!keep) setPreset('all', $('btn-all')); else renderAll();
+    if (PRESET === null && $('dateFrom').value && $('dateTo').value) renderAll();
+    else { const bid = {ed: 'btn-ed', all: 'btn-all'}[PRESET]; const btn = bid ? $(bid) : [...document.querySelectorAll('.preset-btn')].find(b => (b.getAttribute('onclick') || '').includes('setPreset(' + PRESET + ',')); setPreset(PRESET || 'ed', btn); }
     console.log('[Elaine] diag', DIAG);
   } catch (e) {
     $('erro-box').innerHTML = `<div class="erro"><b>Não foi possível carregar os dados.</b><br>${esc(e.message)}</div>`;
@@ -776,5 +861,6 @@ async function loadData() {
 document.addEventListener('DOMContentLoaded', () => { document.title = CONFIG.PRODUTO + ' · ' + CONFIG.CLIENTE + ' — Jamelli GT'; loadData(); });
 </script>
 <div id="cri-modal" class="cri-modal" onclick="if(event.target===this)fecharCriativo()"><div class="cri-modal-box"><button class="cri-modal-x" onclick="fecharCriativo()" aria-label="Fechar">×</button><div id="cri-modal-body"></div></div></div>
+<div id="ver-tag">v8 · Greenn + Hotmart · 07/12/2026</div>
 </body>
 </html>
