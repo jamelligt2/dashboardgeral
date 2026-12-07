@@ -409,8 +409,11 @@ function processSales(rows) {
   const kwOk = p => !CONFIG.PRODUTO_KEYWORDS.length || CONFIG.PRODUTO_KEYWORDS.some(k => norm(p).includes(norm(k)));
   const tx = new Map();
   const iType = hdr.findIndex(h => norm(h) === 'sale.type');
+  const iContract = hdr.findIndex(h => norm(h) === 'sale.contract_id');
   for (let i = 1; i < rows.length; i++) {
-    const r = rows[i]; if (!r.some(x => String(x).trim())) continue;
+    let r = rows[i]; if (!r.some(x => String(x).trim())) continue;
+    // cabeçalho ganhou a coluna "sale.contract_id" (F); linhas antigas ficaram sem ela e 1 coluna deslocadas: realinha
+    if (iContract === 5 && /^(TRANSACTION|hist-)/i.test(String(r[5] == null ? '' : r[5]).trim())) { r = r.slice(0, 5).concat([''], r.slice(5)); diag.realinhadas = (diag.realinhadas || 0) + 1; }
     diag.linhas++;
     const g = k => W[k] >= 0 ? String(r[W[k]] == null ? '' : r[W[k]]).trim() : '';
     const evt = g('evento'), txt = norm(evt).replace(/[_.\-]+/g, ' ');
@@ -861,6 +864,6 @@ async function loadData() {
 document.addEventListener('DOMContentLoaded', () => { document.title = CONFIG.PRODUTO + ' · ' + CONFIG.CLIENTE + ' — Jamelli GT'; loadData(); });
 </script>
 <div id="cri-modal" class="cri-modal" onclick="if(event.target===this)fecharCriativo()"><div class="cri-modal-box"><button class="cri-modal-x" onclick="fecharCriativo()" aria-label="Fechar">×</button><div id="cri-modal-body"></div></div></div>
-<div id="ver-tag">v8 · Greenn + Hotmart · 07/12/2026</div>
+<div id="ver-tag">v8.1 · Greenn + Hotmart · 07/12/2026</div>
 </body>
 </html>
