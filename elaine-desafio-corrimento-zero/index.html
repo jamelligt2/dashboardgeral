@@ -203,6 +203,9 @@ const CONFIG = {
   // Aba " Webhook_orderbumps": histórico de 03/11 a 17/11 colado à mão (export da Greenn, linhas 2-22)
   // + vendas novas gravadas pelo Stract logo abaixo. Lida pelo gid (a leitura por nome erra colunas de tipo misto).
   BUMPS_TABS: [{nome: ' Webhook_orderbumps', gid: '2078614432'}],
+  // ── Checkouts: Greenn (aba Webhook) + Hotmart (aba "webhook hotmart"), lidos juntos ──
+  HOTMART_TAB: {nome: 'webhook hotmart', gid: '1918944762'},
+  HOTMART_VALOR_MINIMO: 5,    // ignora a oferta de R$ 1 (cód. yxv6r23q) nas vendas; ponha 0 para contar tudo
   // venda do Desafio (código Greenn) -> linha histórica manual da planilha Webhook
   BUMPS_ALIAS: { '10576891': 'hist-20261116-58', '10576895': 'hist-20261116-59' },
 
@@ -406,8 +409,11 @@ function processSales(rows) {
   const kwOk = p => !CONFIG.PRODUTO_KEYWORDS.length || CONFIG.PRODUTO_KEYWORDS.some(k => norm(p).includes(norm(k)));
   const tx = new Map();
   const iType = hdr.findIndex(h => norm(h) === 'sale.type');
+  const iContract = hdr.findIndex(h => norm(h) === 'sale.contract_id');
   for (let i = 1; i < rows.length; i++) {
-    const r = rows[i]; if (!r.some(x => String(x).trim())) continue;
+    let r = rows[i]; if (!r.some(x => String(x).trim())) continue;
+    // cabeçalho ganhou a coluna "sale.contract_id" (F); linhas antigas ficaram sem ela e 1 coluna deslocadas: realinha
+    if (iContract === 5 && /^(TRANSACTION|hist-)/i.test(String(r[5] == null ? '' : r[5]).trim())) { r = r.slice(0, 5).concat([''], r.slice(5)); diag.realinhadas = (diag.realinhadas || 0) + 1; }
     diag.linhas++;
     const g = k => W[k] >= 0 ? String(r[W[k]] == null ? '' : r[W[k]]).trim() : '';
     const evt = g('evento'), txt = norm(evt).replace(/[_.\-]+/g, ' ');
@@ -821,6 +827,27 @@ async function loadData() {
     const w = parseCSV(await fetchSheetGid('541936916', CONFIG.WEBHOOK_SHEET));
     GROWS = processGerenciador(g);
     const r = processSales(w);
+    r.sales.forEach(x => { x.fonte = 'Greenn'; });
+    // Hotmart (mesmo layout de cabeçalho; falha na aba não derruba o dash)
+    let hmRes = null, hmIgn = 0;
+    try {
+      $('loading-msg').textContent = 'Carregando vendas Hotmart...';
+      const hm = parseCSV(await fetchSheetGid(CONFIG.HOTMART_TAB.gid, CONFIG.HOTMART_TAB.nome));
+      if (hm.length > 1) {
+        hmRes = processSales(hm);
+        const vistos = new Set(r.sales.map(x => x.fatura).filter(Boolean));
+        hmRes.sales = hmRes.sales.filter(x => {
+          if (x.fatTotal < (CONFIG.HOTMART_VALOR_MINIMO || 0)) { hmIgn++; return false; }
+          if (x.fatura && vistos.has(x.fatura)) return false;
+          return true;
+        });
+        hmRes.sales.forEach(x => { x.fonte = 'Hotmart'; });
+        r.sales.push(...hmRes.sales);
+        r.diag.hotmart = {vendas: hmRes.sales.length, ignoradasValorBaixo: hmIgn, linhas: hmRes.diag.linhas};
+        r.diag.vendas += hmRes.sales.length;
+        for (const [k, v] of Object.entries(hmRes.diag.fontes)) r.diag.fontes[k] = (r.diag.fontes[k] || 0) + v;
+      }
+    } catch (e) { r.diag.hotmartErro = e.message; console.warn('[Elaine] aba Hotmart', e); }
     $('loading-msg').textContent = 'Carregando order bumps...';
     const bumpRows = (await Promise.all(CONFIG.BUMPS_TABS.map(async tb => { try { return parseBumps(parseCSV(await fetchSheetGid(tb.gid, tb.nome))); } catch (e) { return null; } }))).filter(Boolean).flat();
     BUMPS_STAT = anexarBumps(r.sales, bumpRows);
@@ -837,6 +864,6 @@ async function loadData() {
 document.addEventListener('DOMContentLoaded', () => { document.title = CONFIG.PRODUTO + ' · ' + CONFIG.CLIENTE + ' — Jamelli GT'; loadData(); });
 </script>
 <div id="cri-modal" class="cri-modal" onclick="if(event.target===this)fecharCriativo()"><div class="cri-modal-box"><button class="cri-modal-x" onclick="fecharCriativo()" aria-label="Fechar">×</button><div id="cri-modal-body"></div></div></div>
-<div id="ver-tag">v7.1 · 30/11/2026</div>
+<div id="ver-tag">v8.1 · Greenn + Hotmart · 07/12/2026</div>
 </body>
 </html>
