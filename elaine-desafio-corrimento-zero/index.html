@@ -184,6 +184,7 @@ const CONFIG = {
   SHEET_ID: '1GXdEm9hQ7v-RJzWA8SJvN1kIbxNzz7LPEj_PWipLjOI',
   GERENCIADOR_SHEET: 'Gerenciador',
   WEBHOOK_SHEET: 'Webhook',
+  CORTE_INICIO: {data: '2026-11-24', hora: 18, ajusteInv: 146.14},  // janela oficial da Elaine: a turma abre 24/11 às 18h. Vendas antes disso saem; o gasto de 24/11 antes das 18h (R$ 146,14, pelo levantamento dela) é descontado
   DATA_MINIMA: '2026-11-03',
   INICIO_PADRAO: '2026-11-24',  // período que o dash abre por padrão (botão "Desde 24/11"); datas anteriores seguem disponíveis em "Tudo" ou no calendário  // início das campanhas do Desafio (investimento e vendas antes disso ficam de fora)
 
@@ -307,6 +308,11 @@ function parseDate(v) {
   m = s.match(/^(\d{4})(\d{2})(\d{2})$/); if (m) return m[1] + '-' + m[2] + '-' + m[3];
   return '';
 }
+function horaBRT(v) {
+  const t = String(v == null ? '' : v).trim();
+  if (/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$/.test(t)) { const ms = Date.parse(t.replace(/\.\d+/, '')); if (!isNaN(ms)) return new Date(ms - 3 * 3600e3).getUTCHours(); }
+  const m = t.match(/[ T](\d{1,2}):\d{2}/); return m ? +m[1] : -1;
+}
 function parseCSV(text) {
   const rows = []; let row = [], cur = '', q = false;
   for (let i = 0; i < text.length; i++) {
@@ -379,6 +385,11 @@ function processGerenciador(rows) {
       sCamp: g('statusCampaign'), sSet: g('statusAdset'), sAd: g('statusAd')
     });
   }
+  const ci = CONFIG.CORTE_INICIO;
+  if (ci && ci.ajusteInv > 0) {
+    const dia = out.filter(x => x.data === ci.data), tot = dia.reduce((a, x) => a + x.inv, 0);
+    if (tot > ci.ajusteInv) { const f = (tot - ci.ajusteInv) / tot; dia.forEach(x => { x.inv *= f; x.imp = Math.round(x.imp * f); x.cliques = Math.round(x.cliques * f); x.pv = Math.round(x.pv * f); x.reach = Math.round(x.reach * f); x.ck = Math.round(x.ck * f); }); }
+  }
   return out;
 }
 
@@ -443,6 +454,8 @@ function processSales(rows) {
     if (produto) diag.produtos[produto] = (diag.produtos[produto] || 0) + 1;
     if (!data) { diag.semData++; continue; }
     if (CONFIG.DATA_MINIMA && data < CONFIG.DATA_MINIMA) { diag.antesDataMin++; continue; }
+    { const ci = CONFIG.CORTE_INICIO;   // janela oficial: vendas de 24/11 antes das 18h ficam de fora
+      if (ci && data === ci.data && !grp.hist) { const h = horaBRT(first.r[W.data] != null ? first.r[W.data] : ''); if (h >= 0 && h < ci.hora) { diag.antesDataMin++; continue; } } }
     if (!main && produto) { diag.semProduto++; continue; }
     let total = grp.hist ? CONFIG.PRODUTO_PRECO_BASE : money(g('fatTotal') || g('fatAlt'));
     // sem coluna "Valor Inicial", os bumps vêm das abas de bumps: o ingresso vale o preço base (acima disso é juro de parcelamento)
