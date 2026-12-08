@@ -1,1 +1,916 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lista de Espera YDE 2027 · Fernanda Cunha — Jamelli GT</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%230a0a0a'/%3E%3Ctext x='18' y='25' text-anchor='middle' font-family='Arial,sans-serif' font-weight='700' font-size='13' fill='%23ff6b2b'%3EJGT%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+/* ===== BASE — perpétuo v2 sobre preto puro (identidade-jamelli-gt) ===== */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0a;color:#e8e6f0;font-family:'DM Sans',sans-serif;min-height:100vh}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#141414}::-webkit-scrollbar-thumb{background:#ff6b2b55;border-radius:3px}
+.topbar{background:#141414;padding:12px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.07);position:sticky;top:0;z-index:100;flex-wrap:wrap;gap:10px}
+.brand{font-size:17px;font-weight:700;color:#ff6b2b}
+.subtitle{font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px}
+.logo-jgt{display:flex;align-items:center;gap:10px}
+.logo-jgt svg{width:36px;height:36px;flex-shrink:0}
+.logo-text{display:flex;flex-direction:column}
+.logo-text strong{font-size:13px;font-weight:700;color:#ff6b2b;letter-spacing:.3px}
+.logo-text span{font-size:10px;color:rgba(255,255,255,.35);margin-top:1px}
+.period-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.period-bar label{font-size:11px;color:rgba(255,255,255,.45);white-space:nowrap}
+.date-input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:#e8e6f0;padding:5px 10px;border-radius:6px;font-size:12px;font-family:'DM Sans',sans-serif;cursor:pointer;outline:none;min-width:118px}
+.date-input:focus{border-color:#ff6b2b}
+.date-input::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.5;cursor:pointer}
+.period-sep{color:rgba(255,255,255,.2);font-size:13px;padding:0 2px}
+.preset-btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.6);padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px;font-family:'DM Sans',sans-serif;transition:all .2s;white-space:nowrap}
+.preset-btn:hover,.preset-btn.active{background:rgba(255,107,43,.2);border-color:#ff6b2b;color:#ff6b2b;font-weight:600}
+.range-info{font-size:11px;color:rgba(255,107,43,.75);font-family:'DM Mono',monospace;white-space:nowrap;padding-left:4px}
+.tabs{display:flex;border-bottom:1px solid rgba(255,255,255,0.07);background:#141414;padding:0 28px;overflow-x:auto}
+.tab{padding:12px 20px;cursor:pointer;font-size:13px;color:rgba(255,255,255,0.5);border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+.tab:hover{color:#e8e6f0}.tab.active{color:#ff6b2b;border-bottom-color:#ff6b2b;font-weight:600}
+.content{padding:24px 28px;display:none}.content.active{display:block}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:20px}
+.kpi-card{background:#141414;border:1px solid #444;border-top:3px solid #ff6b2b;border-radius:10px;padding:16px 18px}
+.kpi-label{font-size:10px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.kpi-value{font-size:20px;font-weight:700;font-family:'DM Mono',monospace}
+.kpi-sub{font-size:11px;color:rgba(255,255,255,.4);margin-top:4px;font-family:'DM Mono',monospace}
+.orange{color:#ff6b2b}.green{color:#2ecc71}.red{color:#e74c3c}.yellow{color:#f1c40f}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#141414;color:rgba(255,255,255,.45);padding:8px 10px;text-align:right;font-weight:500;border-bottom:1px solid rgba(255,255,255,.07);white-space:nowrap}
+th:first-child{text-align:left}
+td{padding:7px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,.04);font-family:'DM Mono',monospace;font-size:11px;color:#e8e6f0}
+td:first-child{text-align:left;font-family:'DM Sans',sans-serif;font-size:12px}
+tr:hover td{background:rgba(255,255,255,.025)}
+.tbl-wrap{overflow-x:auto;border-radius:8px;border:1px solid rgba(255,255,255,.07)}
+.chart-card{background:#141414;border:1px solid #444;border-top:3px solid #ff6b2b;border-radius:10px;padding:16px}
+.chart-card h4{font-size:11px;color:rgba(255,255,255,.45);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px}
+.chart-card canvas{max-height:260px}
+.sec-title{font-size:13px;font-weight:600;color:rgba(255,255,255,.65);margin:20px 0 10px;border-left:3px solid #ff6b2b;padding-left:10px}
 
+/* ===== CAPTAÇÃO — mesma linguagem visual ===== */
+.temp-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:20px}
+.temp-card{border-radius:10px;padding:18px;border:2px solid}
+.temp-card.quente{border-color:#e74c3c;background:rgba(231,76,60,.08)}
+.temp-card.frio{border-color:#42a5f5;background:rgba(66,165,245,.08)}
+.temp-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-bottom:2px}
+.temp-card.quente .temp-title{color:#e74c3c}
+.temp-card.frio .temp-title{color:#42a5f5}
+.temp-sub{font-size:11px;color:rgba(255,255,255,.4);margin-bottom:14px}
+.temp-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.temp-metric{background:rgba(255,255,255,.04);border-radius:6px;padding:8px 6px;text-align:center}
+.temp-metric-val{font-family:'DM Mono',monospace;font-size:15px;font-weight:700;color:#e8e6f0}
+.temp-metric-lbl{font-size:9px;color:rgba(255,255,255,.35);margin-top:2px;text-transform:uppercase;letter-spacing:.4px}
+.temp-detail{font-size:11px;color:rgba(255,255,255,.55);font-family:'DM Mono',monospace;line-height:1.7}
+.temp-detail-title{font-size:9px;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;font-family:'DM Sans',sans-serif}
+.comp-card{background:#141414;border:1px solid #444;border-top:3px solid #ff6b2b;border-radius:10px;padding:18px}
+.comp-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:rgba(255,255,255,.7);padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.comp-row:last-child{border-bottom:none}
+.comp-val{font-family:'DM Mono',monospace;font-size:15px;font-weight:600;color:#ff6b2b}
+
+.funil-wrap{display:flex;gap:16px;align-items:stretch;margin-bottom:20px}
+.funnel-svg-wrap{flex:0 0 52%;max-width:52%;background:#141414;border:1px solid #444;border-top:3px solid #ff6b2b;border-radius:10px;padding:12px}
+.funnel-svg-wrap svg{width:100%;height:auto;display:block}
+.funnel-metrics-row{flex:1;display:flex;flex-direction:column;gap:12px}
+.metric-card{--c:#ff6b2b;position:relative;overflow:hidden;flex:1;background:#141414;border:1px solid #444;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;justify-content:center}
+.metric-card::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--c)}
+.metric-card .kpi-value{font-size:26px;color:var(--c)}
+
+tr.total td{background:rgba(255,107,43,.12);color:#ff6b2b;font-weight:700;border-top:1px solid #ff6b2b}
+a.link-ad{color:rgba(255,107,43,.8);text-decoration:none}
+a.link-ad:hover{color:#ff6b2b;text-decoration:underline}
+
+.badge{display:inline-block;font-size:10px;padding:2px 8px;border-radius:4px;font-weight:700;letter-spacing:.4px;white-space:nowrap}
+.badge.ativo{background:rgba(46,204,113,.15);color:#2ecc71;border:1px solid rgba(46,204,113,.25)}
+.badge.inativo{background:rgba(231,76,60,.15);color:#e74c3c;border:1px solid rgba(231,76,60,.3)}
+
+#loading-retry{display:none;background:rgba(255,107,43,.15);border:1px solid #ff6b2b;color:#ff6b2b;padding:7px 16px;border-radius:6px;cursor:pointer;font-size:12px;font-family:'DM Sans',sans-serif;font-weight:600}
+#loading-retry:hover{background:rgba(255,107,43,.25)}
+
+@media(max-width:900px){.temp-grid{grid-template-columns:1fr}.funil-wrap{flex-direction:column}.funnel-svg-wrap{flex:none;max-width:100%}}
+</style>
+</head>
+<body>
+
+<div id="loading-overlay" style="position:fixed;inset:0;background:#0a0a0a;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">
+  <div id="loading-spinner" style="width:40px;height:40px;border:3px solid rgba(255,107,43,.2);border-top-color:#ff6b2b;border-radius:50%;animation:spin 1s linear infinite"></div>
+  <div style="color:rgba(255,255,255,.5);font-size:13px;max-width:360px;text-align:center" id="loading-msg">Conectando com a planilha...</div>
+  <button id="loading-retry" onclick="loadData()">Tentar novamente</button>
+  <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+</div>
+
+<div class="topbar">
+  <div class="logo-jgt">
+    <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+      <rect width="36" height="36" rx="8" fill="#ff6b2b" fill-opacity="0.9"/>
+      <text x="18" y="25" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="13" fill="white">JGT</text>
+    </svg>
+    <div class="logo-text">
+      <strong>Jamelli GT</strong>
+      <span>Tráfego Pago</span>
+    </div>
+  </div>
+  <div class="period-bar">
+    <label>De</label>
+    <input type="date" id="dateFrom" class="date-input" onchange="onDateChange()">
+    <span class="period-sep">→</span>
+    <input type="date" id="dateTo" class="date-input" onchange="onDateChange()">
+    <button class="preset-btn" onclick="setPreset(7,this)">7d</button>
+    <button class="preset-btn" onclick="setPreset(14,this)">14d</button>
+    <button class="preset-btn" onclick="setPreset(30,this)">30d</button>
+    <button class="preset-btn active" id="btn-all" onclick="setPreset('all',this)">Tudo</button>
+    <span class="range-info" id="range-info">—</span>
+    <button class="preset-btn" onclick="loadData()" style="margin-left:4px">🔄 Atualizar</button>
+  </div>
+  <div>
+    <div class="brand" id="brand-title">🎯 Lista de Espera YDE 2027 · Fernanda Cunha</div>
+    <div class="subtitle" id="brand-subtitle">Dashboard de Captação — Lançamento · YDE 2027 · Jamelli GT · 2026</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('visao',this)">🌐 Visão Geral</div>
+  <div class="tab" onclick="showTab('criativos',this)">Criativos</div>
+  <div class="tab" onclick="showTab('publicos',this)">Públicos</div>
+  <div class="tab" onclick="showTab('diaria',this)">Análise Diária</div>
+</div>
+
+<div class="content active" id="visao">
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Investimento Total</div>
+      <div class="kpi-value orange" id="kpi-invest">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">CTR Médio</div>
+      <div class="kpi-value" id="kpi-ctr">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">CPM Médio</div>
+      <div class="kpi-value" id="kpi-cpm">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">CPL Médio</div>
+      <div class="kpi-value orange" id="kpi-cpl">—</div>
+      <div class="kpi-sub" id="kpi-cpl-sub">—</div>
+    </div>
+  </div>
+
+  <div class="sec-title">Público Quente vs Público Frio</div>
+  <div class="temp-grid">
+    <div class="temp-card quente">
+      <div class="temp-title">Público Quente</div>
+      <div class="temp-sub" id="tq-adset-sub">01 - [PQ] Mulher 35+ (engajamento/base)</div>
+      <div class="temp-metrics">
+        <div class="temp-metric">
+          <div class="temp-metric-val" id="tq-invest">—</div>
+          <div class="temp-metric-lbl">Investimento</div>
+        </div>
+        <div class="temp-metric">
+          <div class="temp-metric-val" id="tq-cpl">—</div>
+          <div class="temp-metric-lbl">CPL</div>
+        </div>
+        <div class="temp-metric">
+          <div class="temp-metric-val" id="tq-leads">—</div>
+          <div class="temp-metric-lbl">Leads</div>
+        </div>
+      </div>
+      <div class="temp-detail-title">Detalhe por criativo</div>
+      <div class="temp-detail" id="tq-breakdown">—</div>
+    </div>
+
+    <div class="temp-card frio">
+      <div class="temp-title">Público Frio</div>
+      <div class="temp-sub" id="tf-adset-sub">01 - [PF] Mulher 35+ psicóloga/terapeuta/professora/praticante de yoga</div>
+      <div class="temp-metrics">
+        <div class="temp-metric">
+          <div class="temp-metric-val" id="tf-invest">—</div>
+          <div class="temp-metric-lbl">Investimento</div>
+        </div>
+        <div class="temp-metric">
+          <div class="temp-metric-val" id="tf-cpl">—</div>
+          <div class="temp-metric-lbl">CPL</div>
+        </div>
+        <div class="temp-metric">
+          <div class="temp-metric-val" id="tf-leads">—</div>
+          <div class="temp-metric-lbl">Leads</div>
+        </div>
+      </div>
+      <div class="temp-detail-title">Detalhe por criativo</div>
+      <div class="temp-detail" id="tf-breakdown">—</div>
+    </div>
+
+    <div class="comp-card">
+      <div class="comp-row"><span>% Leads · Frio</span><span class="comp-val" id="comp-frio-pct">—</span></div>
+      <div class="comp-row"><span>% Leads · Quente</span><span class="comp-val" id="comp-quente-pct">—</span></div>
+      <div class="comp-row"><span>Diferença de CPL</span><span class="comp-val" id="comp-cpl-diff" style="font-size:12px">—</span></div>
+    </div>
+  </div>
+
+  <div class="sec-title">Funil de Conversão</div>
+  <div class="funil-wrap">
+    <div class="funnel-svg-wrap">
+      <svg viewBox="0 0 1200 830" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="gradFunil" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#8a3a14"/>
+            <stop offset="50%" stop-color="#ff6b2b"/>
+            <stop offset="100%" stop-color="#8a3a14"/>
+          </linearGradient>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="10" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- Stage 1: Impressões -->
+        <polygon points="80,20 1120,20 1010,170 190,170" fill="url(#gradFunil)" />
+        <text x="600" y="58" text-anchor="middle" fill="#ffffff" fill-opacity="0.85" font-family="DM Sans,sans-serif" font-size="16" font-weight="700" letter-spacing="1.5">IMPRESSÕES</text>
+        <text x="600" y="142" text-anchor="middle" fill="#ffffff" font-family="DM Mono,monospace" font-size="56" font-weight="700" id="svg-impr">—</text>
+
+        <!-- Connector 1: CTR -->
+        <text x="600" y="210" text-anchor="middle" fill="rgba(255,255,255,.6)" font-family="DM Sans,sans-serif" font-size="16">CTR <tspan fill="#ff6b2b" font-family="DM Mono,monospace" font-weight="700" id="svg-ctr-val">—</tspan></text>
+
+        <!-- Stage 2: Cliques -->
+        <polygon points="190,240 1010,240 900,390 300,390" fill="url(#gradFunil)" />
+        <text x="600" y="278" text-anchor="middle" fill="#ffffff" fill-opacity="0.85" font-family="DM Sans,sans-serif" font-size="16" font-weight="700" letter-spacing="1.5">CLIQUES</text>
+        <text x="600" y="362" text-anchor="middle" fill="#ffffff" font-family="DM Mono,monospace" font-size="56" font-weight="700" id="svg-cliques">—</text>
+
+        <!-- Connector 2: TX Entrada -->
+        <text x="600" y="430" text-anchor="middle" fill="rgba(255,255,255,.6)" font-family="DM Sans,sans-serif" font-size="16" id="svg-tx-entrada-label">TX Entrada <tspan fill="#ff6b2b" font-family="DM Mono,monospace" font-weight="700" id="svg-tx-entrada-val">—</tspan></text>
+
+        <!-- Stage 3: Page Views -->
+        <polygon points="300,460 900,460 800,610 400,610" fill="url(#gradFunil)" />
+        <text x="600" y="498" text-anchor="middle" fill="#ffffff" fill-opacity="0.85" font-family="DM Sans,sans-serif" font-size="16" font-weight="700" letter-spacing="1.5">PAGE VIEWS</text>
+        <text x="600" y="582" text-anchor="middle" fill="#ffffff" font-family="DM Mono,monospace" font-size="56" font-weight="700" id="svg-pv">—</text>
+
+        <!-- Connector 3: TX Cadastro -->
+        <text x="600" y="650" text-anchor="middle" fill="rgba(255,255,255,.6)" font-family="DM Sans,sans-serif" font-size="16">TX Cadastro <tspan fill="#ff6b2b" font-family="DM Mono,monospace" font-weight="700" id="svg-tx-cadastro-val">—</tspan></text>
+
+        <!-- Stage 4: Leads -->
+        <g filter="url(#glow)">
+          <polygon points="400,680 800,680 740,810 460,810" fill="url(#gradFunil)" />
+        </g>
+        <text x="600" y="750" text-anchor="middle" fill="#ffffff" font-family="DM Mono,monospace" font-size="68" font-weight="700" id="svg-leads">—</text>
+        <text x="600" y="790" text-anchor="middle" fill="#ffffff" fill-opacity="0.9" font-family="DM Sans,sans-serif" font-size="14" font-weight="700" letter-spacing="1.5">LEADS</text>
+      </svg>
+    </div>
+    <div class="funnel-metrics-row">
+      <div class="metric-card" style="--c:#ff6b2b">
+        <div class="kpi-label">CPC — Custo por Clique</div>
+        <div class="kpi-value" id="metric-cpc-val">—</div>
+      </div>
+      <div class="metric-card" style="--c:#ff6b2b">
+        <div class="kpi-label">TX Entrada — Cliques → Página</div>
+        <div class="kpi-value" id="metric-txentrada-val">—</div>
+      </div>
+      <div class="metric-card" style="--c:#ff6b2b">
+        <div class="kpi-label">TX Cadastro — Página → Lead</div>
+        <div class="kpi-value" id="metric-txcadastro-val">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-title">Evolução Diária</div>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Dia</th><th>Investimento</th><th>Impressões</th><th>Cliques</th><th>PV</th><th>Leads</th><th>CTR</th><th>CPC</th><th>CPL</th><th>TX Cadastro</th>
+        </tr>
+      </thead>
+      <tbody id="daily-tbody">
+      </tbody>
+    </table>
+  </div>
+
+  <div class="chart-card" style="margin-top:16px">
+    <h4>Leads e CPL por Dia</h4>
+    <canvas id="dailyChart"></canvas>
+  </div>
+
+</div>
+
+<!-- ABA 2: CRIATIVOS -->
+<div class="content" id="criativos">
+  <div class="sec-title">Criativos — Ranking por CPL</div>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Criativo</th><th>Invest.</th><th>Imp.</th><th>Cliques</th><th>PV</th><th>Leads</th><th>CTR</th><th>CPC</th><th>CPL</th><th>TX Entrada</th><th>TX Cadastro</th><th>Hook Rate</th><th>Link</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="criativos-tbody">
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ABA 3: PÚBLICOS -->
+<div class="content" id="publicos">
+  <div class="sec-title">Públicos — Ranking por CPL</div>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Público / Conjunto</th><th>Invest.</th><th>Imp.</th><th>Cliques</th><th>PV</th><th>Leads</th><th>CTR</th><th>CPC</th><th>CPL</th><th>TX Entrada</th><th>TX Cadastro</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="publicos-tbody">
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sec-title">Detalhe por Criativo dentro de cada Público</div>
+  <div class="temp-grid" style="grid-template-columns:1fr 1fr">
+    <div class="temp-card quente">
+      <div class="temp-title">Público Quente</div>
+      <div class="temp-detail-title">Breakdown por criativo</div>
+      <div class="temp-detail" id="tq-breakdown2">—</div>
+    </div>
+    <div class="temp-card frio">
+      <div class="temp-title">Público Frio</div>
+      <div class="temp-detail-title">Breakdown por criativo</div>
+      <div class="temp-detail" id="tf-breakdown2">—</div>
+    </div>
+  </div>
+</div>
+
+<!-- ABA 4: ANÁLISE DIÁRIA -->
+<div class="content" id="diaria">
+  <div class="sec-title">Análise Diária por Criativo e Público</div>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Dia</th><th>Criativo</th><th>Público</th><th>Invest.</th><th>Imp.</th><th>Cliques</th><th>PV</th><th>Leads</th><th>CTR</th><th>CPC</th><th>CPL</th>
+        </tr>
+      </thead>
+      <tbody id="detail-tbody">
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+
+const CONFIG = {
+  SHEET_ID: '1XV8HNooiZkMCwe0VjVoHzm_p8XwbFUMXUGoNZMF39m0',
+  GERENCIADOR_SHEET: 'Gerenciador',
+};
+
+let RAW = [];
+let ADSET_NAMES = {};
+let MIN_DATE = null;
+let MAX_DATE = null;
+let dailyChart = null;
+
+function showTab(id, el) {
+  document.querySelectorAll('.content').forEach(function(e){ e.classList.remove('active'); });
+  document.querySelectorAll('.tab').forEach(function(e){ e.classList.remove('active'); });
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+}
+
+function parseBR(str) {
+  // remove "R$", espaços e qualquer coisa que não seja dígito/vírgula/ponto/sinal,
+  // depois trata ponto como separador de milhar e vírgula como decimal (pt-BR)
+  const s = String(str).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+  return parseFloat(s) || 0;
+}
+function parseIntBR(str) {
+  const s = String(str).replace(/[^\d.-]/g, '').replace(/\./g, '');
+  return parseInt(s, 10) || 0;
+}
+
+function brl(v){
+  if (v === null || v === undefined || !isFinite(v)) return '—';
+  return 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function numz(v){
+  if (v === null || v === undefined || !isFinite(v)) return '—';
+  return Math.round(v).toLocaleString('pt-BR');
+}
+function pct(v){
+  if (v === null || v === undefined || !isFinite(v)) return '—';
+  return v.toFixed(2).replace('.', ',') + '%';
+}
+function pct1(v){
+  if (v === null || v === undefined || !isFinite(v)) return '—';
+  return v.toFixed(1).replace('.', ',') + '%';
+}
+function dateBR(d){
+  const p = d.split('-');
+  return p[2] + '/' + p[1];
+}
+function dateBRFull(d){
+  const p = d.split('-');
+  return p[2] + '/' + p[1] + '/' + p[0];
+}
+
+// ======================================================================
+// Carregamento ao vivo da planilha (CSV publico via gviz, igual ao
+// padrão já validado em produção na skill de perpétuo)
+// ======================================================================
+
+function norm(s){
+  return String(s == null ? '' : s)
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toUpperCase().trim();
+}
+
+function findCol(header, name){
+  const n = norm(name);
+  let idx = header.findIndex(function(h){ return norm(h) === n; });
+  if (idx >= 0) return idx;
+  idx = header.findIndex(function(h){ return norm(h).includes(n) || n.includes(norm(h)); });
+  return idx;
+}
+
+// Parser de CSV simples, respeitando campos entre aspas (com vírgula/quebra
+// de linha dentro) e aspas escapadas ("").
+function parseCSV(text){
+  const rows = [];
+  let row = [], field = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (inQuotes){
+      if (c === '"'){
+        if (text[i+1] === '"'){ field += '"'; i++; }
+        else { inQuotes = false; }
+      } else {
+        field += c;
+      }
+    } else {
+      if (c === '"'){ inQuotes = true; }
+      else if (c === ','){ row.push(field); field = ''; }
+      else if (c === '\n'){ row.push(field); rows.push(row); row = []; field = ''; }
+      else if (c === '\r'){ /* ignora, \n cuida da quebra */ }
+      else { field += c; }
+    }
+  }
+  if (field.length || row.length){ row.push(field); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(x){ return String(x).trim() !== ''; }); });
+}
+
+async function fetchSheetCSV(sheetName){
+  const url = 'https://docs.google.com/spreadsheets/d/' + CONFIG.SHEET_ID +
+    '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent(sheetName);
+  const controller = new AbortController();
+  const timeout = setTimeout(function(){ controller.abort(); }, 20000);
+  try {
+    const resp = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeout);
+    if (!resp.ok) throw new Error('Planilha "' + sheetName + '": HTTP ' + resp.status + '. Verifique se está pública (Compartilhar > Qualquer pessoa com o link).');
+    const text = await resp.text();
+    if (text.includes('Signin') || text.includes('accounts.google')) {
+      throw new Error('Planilha "' + sheetName + '" pede login. Deixe-a como "Qualquer pessoa com o link pode visualizar".');
+    }
+    return text;
+  } catch(e){
+    clearTimeout(timeout);
+    if (e.name === 'AbortError') throw new Error('Tempo esgotado ao carregar "' + sheetName + '".');
+    throw e;
+  }
+}
+
+function cleanLabel(s){
+  return String(s || '').replace(/Nao nasceu/g, 'Não nasceu');
+}
+
+function buildRawFromCsv(csvText){
+  const table = parseCSV(csvText);
+  if (!table.length) throw new Error('A aba "' + CONFIG.GERENCIADOR_SHEET + '" voltou vazia.');
+  const header = table[0];
+  const col = {
+    date: findCol(header, 'Date'),
+    adset: findCol(header, 'Adset Name'),
+    ad: findCol(header, 'Ad Name'),
+    link: findCol(header, 'Instagram Permalink URL'),
+    invest: findCol(header, 'Investimento'),
+    impr: findCol(header, 'Impressões'),
+    cliques: findCol(header, 'Cliques'),
+    pv: findCol(header, 'Visualização de página'),
+    leads: findCol(header, 'Leads'),
+    status: findCol(header, 'Status'),
+    publico: findCol(header, 'Público'),
+  };
+  const missing = Object.keys(col).filter(function(k){ return col[k] < 0; });
+  if (missing.length) throw new Error('Não encontrei as colunas: ' + missing.join(', ') + '. Confira os cabeçalhos da aba "' + CONFIG.GERENCIADOR_SHEET + '".');
+
+  const rows = [];
+  const adsetNames = {};
+  for (let i = 1; i < table.length; i++){
+    const r = table[i];
+    const date = String(r[col.date] || '').trim();
+    const ad = String(r[col.ad] || '').trim();
+    const publico = String(r[col.publico] || '').trim().toUpperCase();
+    if (!date || !ad || !publico) continue;
+    const sep = ad.indexOf('_');
+    const code = sep >= 0 ? ad.slice(0, sep) : ad;
+    const label = cleanLabel(sep >= 0 ? ad.slice(sep + 1) : '');
+    const adset = String(r[col.adset] || '').trim();
+    if (adset && !adsetNames[publico]) adsetNames[publico] = adset;
+    rows.push({
+      date: date,
+      code: code,
+      label: label,
+      publico: publico,
+      link: String(r[col.link] || '').trim(),
+      invest: Math.round(parseBR(r[col.invest]) * 100) / 100,
+      impr: parseIntBR(r[col.impr]),
+      cliques: parseIntBR(r[col.cliques]),
+      pv: parseIntBR(r[col.pv]),
+      leads: parseIntBR(r[col.leads]),
+      status: String(r[col.status] || '').trim().toUpperCase(),
+    });
+  }
+  if (!rows.length) throw new Error('Nenhuma linha válida encontrada na aba "' + CONFIG.GERENCIADOR_SHEET + '".');
+  return { rows: rows, adsetNames: adsetNames };
+}
+
+function setLoadError(msg){
+  const overlay = document.getElementById('loading-overlay');
+  const msgEl = document.getElementById('loading-msg');
+  const retryBtn = document.getElementById('loading-retry');
+  overlay.style.display = 'flex';
+  document.getElementById('loading-spinner').style.display = 'none';
+  msgEl.textContent = msg;
+  msgEl.style.color = '#e74c3c';
+  retryBtn.style.display = 'inline-block';
+}
+
+function setLoadingState(msg){
+  const overlay = document.getElementById('loading-overlay');
+  overlay.style.display = 'flex';
+  document.getElementById('loading-spinner').style.display = 'block';
+  const msgEl = document.getElementById('loading-msg');
+  msgEl.textContent = msg;
+  msgEl.style.color = 'rgba(255,255,255,.5)';
+  document.getElementById('loading-retry').style.display = 'none';
+}
+
+async function loadData(){
+  setLoadingState('Conectando com a planilha...');
+  try {
+    const csv = await fetchSheetCSV(CONFIG.GERENCIADOR_SHEET);
+    const built = buildRawFromCsv(csv);
+    RAW = built.rows;
+    ADSET_NAMES = built.adsetNames;
+    const dates = RAW.map(function(r){ return r.date; }).sort();
+    MIN_DATE = dates[0];
+    MAX_DATE = dates[dates.length - 1];
+
+    document.getElementById('dateFrom').min = MIN_DATE;
+    document.getElementById('dateFrom').max = MAX_DATE;
+    document.getElementById('dateTo').min = MIN_DATE;
+    document.getElementById('dateTo').max = MAX_DATE;
+    document.getElementById('dateFrom').value = MIN_DATE;
+    document.getElementById('dateTo').value = MAX_DATE;
+    clearPresetActive();
+    document.getElementById('btn-all').classList.add('active');
+
+    const tqSub = document.getElementById('tq-adset-sub');
+    const tfSub = document.getElementById('tf-adset-sub');
+    if (tqSub && ADSET_NAMES.QUENTE) tqSub.textContent = ADSET_NAMES.QUENTE;
+    if (tfSub && ADSET_NAMES.FRIO) tfSub.textContent = ADSET_NAMES.FRIO;
+
+    render(MIN_DATE, MAX_DATE);
+    document.getElementById('loading-overlay').style.display = 'none';
+  } catch(e){
+    setLoadError('Erro ao carregar a planilha: ' + e.message);
+  }
+}
+
+// ======================================================================
+// Agregação e renderização (recalcula tudo do zero a cada mudança de período)
+// ======================================================================
+
+function agg(rows){
+  let invest=0, impr=0, cliques=0, pv=0, leads=0;
+  rows.forEach(function(r){
+    invest += r.invest; impr += r.impr; cliques += r.cliques; pv += r.pv; leads += r.leads;
+  });
+  return {
+    invest: invest, impr: impr, cliques: cliques, pv: pv, leads: leads,
+    ctr: impr ? (cliques/impr*100) : 0,
+    cpc: cliques ? (invest/cliques) : null,
+    cpm: impr ? (invest/impr*1000) : 0,
+    cpl: leads ? (invest/leads) : null,
+    tx_entrada: cliques ? (pv/cliques*100) : 0,
+    tx_cadastro: pv ? (leads/pv*100) : 0,
+  };
+}
+
+// Status real (ativo/inativo), vindo direto da coluna "Status" da planilha (ACTIVE/PAUSED) —
+// não é uma sugestão de otimização calculada por CPL.
+function groupStatus(itemRows){
+  return itemRows.some(function(r){ return r.status !== 'PAUSED'; }) ? 'ATIVO' : 'INATIVO';
+}
+
+function pubColor(pub){ return pub === 'QUENTE' ? '#e74c3c' : '#42a5f5'; }
+function pubBadge(pub){
+  return '<span style="color:' + pubColor(pub) + ';font-weight:700;font-size:10px;letter-spacing:.4px">' + pub + '</span>';
+}
+
+function filterRows(from, to){
+  return RAW.filter(function(r){
+    return (!from || r.date >= from) && (!to || r.date <= to);
+  });
+}
+
+function breakdownHtml(items){
+  if (!items.length) return '<span style="opacity:.4">sem dados no período</span>';
+  return items.map(function(it){
+    return it.code + ' · ' + it.label + ': ' + brl(it.invest) + ' · ' + numz(it.leads) + ' leads';
+  }).join('<br>');
+}
+
+function render(from, to){
+  if (!RAW.length) return;
+  const rows = filterRows(from, to);
+  const T = agg(rows);
+
+  document.getElementById('kpi-invest').textContent = brl(T.invest);
+  document.getElementById('kpi-ctr').textContent = pct(T.ctr);
+  document.getElementById('kpi-cpm').textContent = brl(T.cpm);
+  document.getElementById('kpi-cpl').textContent = brl(T.cpl);
+  document.getElementById('kpi-cpl-sub').textContent = numz(T.leads) + ' leads no período';
+
+  const pubs = ['QUENTE','FRIO'];
+  const byPub = {};
+  pubs.forEach(function(p){
+    const pr = rows.filter(function(r){ return r.publico === p; });
+    const a = agg(pr);
+    a.pct_leads = T.leads ? (a.leads/T.leads*100) : 0;
+    byPub[p] = a;
+  });
+
+  const creativeMap = {};
+  rows.forEach(function(r){
+    const key = r.code + '|' + r.publico;
+    if (!creativeMap[key]) creativeMap[key] = {code:r.code, label:r.label, publico:r.publico, link:r.link, rows:[]};
+    creativeMap[key].rows.push(r);
+  });
+  let creativeRows = Object.keys(creativeMap).map(function(k){
+    const c = creativeMap[k];
+    const a = agg(c.rows);
+    return Object.assign({code:c.code, label:c.label, publico:c.publico, link:c.link}, a);
+  });
+  creativeRows.sort(function(a,b){
+    const ac = (a.cpl === null) ? Infinity : a.cpl;
+    const bc = (b.cpl === null) ? Infinity : b.cpl;
+    return ac - bc;
+  });
+  creativeRows.forEach(function(c){
+    const key = c.code + '|' + c.publico;
+    c.status = groupStatus(creativeMap[key].rows);
+  });
+
+  const breakdown = {QUENTE:[], FRIO:[]};
+  creativeRows.slice().sort(function(a,b){ return b.invest - a.invest; }).forEach(function(c){
+    breakdown[c.publico].push(c);
+  });
+
+  document.getElementById('tq-invest').textContent = brl(byPub.QUENTE.invest);
+  document.getElementById('tq-cpl').textContent = brl(byPub.QUENTE.cpl);
+  document.getElementById('tq-leads').textContent = numz(byPub.QUENTE.leads);
+  document.getElementById('tq-breakdown').innerHTML = breakdownHtml(breakdown.QUENTE);
+
+  document.getElementById('tf-invest').textContent = brl(byPub.FRIO.invest);
+  document.getElementById('tf-cpl').textContent = brl(byPub.FRIO.cpl);
+  document.getElementById('tf-leads').textContent = numz(byPub.FRIO.leads);
+  document.getElementById('tf-breakdown').innerHTML = breakdownHtml(breakdown.FRIO);
+
+  document.getElementById('tq-breakdown2').innerHTML = breakdownHtml(breakdown.QUENTE);
+  document.getElementById('tf-breakdown2').innerHTML = breakdownHtml(breakdown.FRIO);
+
+  document.getElementById('comp-frio-pct').textContent = pct1(byPub.FRIO.pct_leads);
+  document.getElementById('comp-quente-pct').textContent = pct1(byPub.QUENTE.pct_leads);
+  let diffTxt = '—';
+  if (byPub.QUENTE.cpl !== null && byPub.FRIO.cpl !== null){
+    const diff = byPub.QUENTE.cpl - byPub.FRIO.cpl;
+    diffTxt = brl(Math.abs(diff)) + (diff > 0 ? ' mais caro no QUENTE' : ' mais caro no FRIO');
+  }
+  document.getElementById('comp-cpl-diff').textContent = diffTxt;
+
+  document.getElementById('svg-impr').textContent = numz(T.impr);
+  document.getElementById('svg-ctr-val').textContent = pct(T.ctr);
+  document.getElementById('svg-cliques').textContent = numz(T.cliques);
+  const txWarn = T.tx_entrada < 70;
+  const txColor = txWarn ? '#f1c40f' : 'rgba(255,255,255,.6)';
+  document.getElementById('svg-tx-entrada-label').setAttribute('fill', txColor);
+  document.getElementById('svg-tx-entrada-val').setAttribute('fill', txColor);
+  document.getElementById('svg-tx-entrada-val').textContent = pct1(T.tx_entrada);
+  document.getElementById('svg-pv').textContent = numz(T.pv);
+  document.getElementById('svg-tx-cadastro-val').textContent = pct1(T.tx_cadastro);
+  document.getElementById('svg-leads').textContent = numz(T.leads);
+
+  document.getElementById('metric-cpc-val').textContent = brl(T.cpc);
+  document.getElementById('metric-txentrada-val').textContent = pct1(T.tx_entrada);
+  document.getElementById('metric-txcadastro-val').textContent = pct1(T.tx_cadastro);
+
+  const dayMap = {};
+  rows.forEach(function(r){
+    if (!dayMap[r.date]) dayMap[r.date] = [];
+    dayMap[r.date].push(r);
+  });
+  const days = Object.keys(dayMap).sort();
+  let dailyHtml = '';
+  days.forEach(function(d){
+    const a = agg(dayMap[d]);
+    dailyHtml += '<tr>' +
+      '<td>' + dateBR(d) + '</td>' +
+      '<td>' + brl(a.invest) + '</td>' +
+      '<td>' + numz(a.impr) + '</td>' +
+      '<td>' + numz(a.cliques) + '</td>' +
+      '<td>' + numz(a.pv) + '</td>' +
+      '<td style="color:#2ecc71;font-weight:700">' + numz(a.leads) + '</td>' +
+      '<td>' + pct(a.ctr) + '</td>' +
+      '<td>' + brl(a.cpc) + '</td>' +
+      '<td style="color:#f1c40f;font-weight:700">' + brl(a.cpl) + '</td>' +
+      '<td>' + pct1(a.tx_cadastro) + '</td>' +
+      '</tr>';
+  });
+  dailyHtml += '<tr class="total">' +
+    '<td>TOTAL</td>' +
+    '<td>' + brl(T.invest) + '</td>' +
+    '<td>' + numz(T.impr) + '</td>' +
+    '<td>' + numz(T.cliques) + '</td>' +
+    '<td>' + numz(T.pv) + '</td>' +
+    '<td>' + numz(T.leads) + '</td>' +
+    '<td>' + pct(T.ctr) + '</td>' +
+    '<td>' + brl(T.cpc) + '</td>' +
+    '<td>' + brl(T.cpl) + '</td>' +
+    '<td>' + pct1(T.tx_cadastro) + '</td>' +
+    '</tr>';
+  document.getElementById('daily-tbody').innerHTML = dailyHtml;
+
+  const chartLabels = days.map(dateBR);
+  const chartLeads = days.map(function(d){ return agg(dayMap[d]).leads; });
+  const chartCpl = days.map(function(d){ const a = agg(dayMap[d]); return a.cpl !== null ? Math.round(a.cpl*100)/100 : null; });
+  if (dailyChart){
+    dailyChart.data.labels = chartLabels;
+    dailyChart.data.datasets[0].data = chartLeads;
+    dailyChart.data.datasets[1].data = chartCpl;
+    dailyChart.update();
+  }
+
+  let criativosHtml = '';
+  creativeRows.forEach(function(r, i){
+    const linkHtml = r.link ? ("<a href='" + r.link + "' target='_blank' class='link-ad'>Ver anúncio ↗</a>") : '—';
+    criativosHtml += '<tr>' +
+      '<td>' + (i+1) + '</td>' +
+      '<td>' + r.code + ' · ' + r.label + '<br>' + pubBadge(r.publico) + '</td>' +
+      '<td>' + brl(r.invest) + '</td>' +
+      '<td>' + numz(r.impr) + '</td>' +
+      '<td>' + numz(r.cliques) + '</td>' +
+      '<td>' + numz(r.pv) + '</td>' +
+      '<td style="color:#2ecc71;font-weight:700">' + numz(r.leads) + '</td>' +
+      '<td>' + pct(r.ctr) + '</td>' +
+      '<td>' + brl(r.cpc) + '</td>' +
+      '<td style="color:#f1c40f;font-weight:700">' + brl(r.cpl) + '</td>' +
+      '<td>' + pct1(r.tx_entrada) + '</td>' +
+      '<td>' + pct1(r.tx_cadastro) + '</td>' +
+      '<td>—</td>' +
+      '<td>' + linkHtml + '</td>' +
+      '<td><span class="badge ' + r.status.toLowerCase() + '">' + r.status + '</span></td>' +
+      '</tr>';
+  });
+  document.getElementById('criativos-tbody').innerHTML = criativosHtml || '<tr><td colspan="15" style="text-align:center;opacity:.4">Sem dados no período selecionado</td></tr>';
+
+  let publicoRows = pubs.map(function(p){
+    return Object.assign({publico:p, adset: ADSET_NAMES[p] || ''}, byPub[p]);
+  });
+  publicoRows.sort(function(a,b){
+    const ac = (a.cpl === null) ? Infinity : a.cpl;
+    const bc = (b.cpl === null) ? Infinity : b.cpl;
+    return ac - bc;
+  });
+  publicoRows.forEach(function(p){
+    const prows = rows.filter(function(r){ return r.publico === p.publico; });
+    const fallback = RAW.filter(function(r){ return r.publico === p.publico; });
+    p.status = groupStatus(prows.length ? prows : fallback);
+  });
+  let publicosHtml = '';
+  publicoRows.forEach(function(r, i){
+    publicosHtml += '<tr>' +
+      '<td>' + (i+1) + '</td>' +
+      '<td>' + pubBadge(r.publico) + '<br><span style="color:rgba(255,255,255,.4);font-size:10px">' + r.adset + '</span></td>' +
+      '<td>' + brl(r.invest) + '</td>' +
+      '<td>' + numz(r.impr) + '</td>' +
+      '<td>' + numz(r.cliques) + '</td>' +
+      '<td>' + numz(r.pv) + '</td>' +
+      '<td style="color:#2ecc71;font-weight:700">' + numz(r.leads) + '</td>' +
+      '<td>' + pct(r.ctr) + '</td>' +
+      '<td>' + brl(r.cpc) + '</td>' +
+      '<td style="color:#f1c40f;font-weight:700">' + brl(r.cpl) + '</td>' +
+      '<td>' + pct1(r.tx_entrada) + '</td>' +
+      '<td>' + pct1(r.tx_cadastro) + '</td>' +
+      '<td><span class="badge ' + r.status.toLowerCase() + '">' + r.status + '</span></td>' +
+      '</tr>';
+  });
+  document.getElementById('publicos-tbody').innerHTML = publicosHtml;
+
+  const sortedRows = rows.slice().sort(function(a,b){
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    if (a.publico !== b.publico) return a.publico < b.publico ? -1 : 1;
+    return a.code < b.code ? -1 : (a.code > b.code ? 1 : 0);
+  });
+  let detailHtml = '';
+  sortedRows.forEach(function(r){
+    const a = agg([r]);
+    detailHtml += '<tr>' +
+      '<td>' + dateBR(r.date) + '</td>' +
+      '<td>' + r.code + ' · ' + r.label + '</td>' +
+      '<td>' + pubBadge(r.publico) + '</td>' +
+      '<td>' + brl(r.invest) + '</td>' +
+      '<td>' + numz(r.impr) + '</td>' +
+      '<td>' + numz(r.cliques) + '</td>' +
+      '<td>' + numz(r.pv) + '</td>' +
+      '<td style="color:#2ecc71;font-weight:700">' + numz(r.leads) + '</td>' +
+      '<td>' + pct(a.ctr) + '</td>' +
+      '<td>' + brl(a.cpc) + '</td>' +
+      '<td style="color:#f1c40f;font-weight:700">' + brl(a.cpl) + '</td>' +
+      '</tr>';
+  });
+  document.getElementById('detail-tbody').innerHTML = detailHtml || '<tr><td colspan="11" style="text-align:center;opacity:.4">Sem dados no período selecionado</td></tr>';
+
+  document.getElementById('range-info').textContent = dateBRFull(from || MIN_DATE) + ' → ' + dateBRFull(to || MAX_DATE);
+}
+
+function clearPresetActive(){
+  document.querySelectorAll('.preset-btn').forEach(function(b){ b.classList.remove('active'); });
+}
+
+function onDateChange(){
+  clearPresetActive();
+  const from = document.getElementById('dateFrom').value || MIN_DATE;
+  const to = document.getElementById('dateTo').value || MAX_DATE;
+  render(from, to);
+}
+
+function addDaysISO(dateStr, days){
+  const d = new Date(dateStr + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0,10);
+}
+
+function setPreset(n, btn){
+  clearPresetActive();
+  btn.classList.add('active');
+  let from, to = MAX_DATE;
+  if (n === 'all'){
+    from = MIN_DATE;
+  } else {
+    from = addDaysISO(MAX_DATE, -(n-1));
+    if (from < MIN_DATE) from = MIN_DATE;
+  }
+  document.getElementById('dateFrom').value = from;
+  document.getElementById('dateTo').value = to;
+  render(from, to);
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+  var ctx = document.getElementById('dailyChart').getContext('2d');
+  dailyChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: [],
+      datasets: [
+        { type:'bar', label:'Leads', data:[], backgroundColor:'rgba(255,107,43,0.85)', yAxisID:'y', borderRadius:4 },
+        { type:'line', label:'CPL (R$)', data:[], borderColor:'rgba(255,183,55,0.85)', backgroundColor:'rgba(255,183,55,0.85)', yAxisID:'y1', tension:0.3, spanGaps:true }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode:'index', intersect:false },
+      scales: {
+        y: { beginAtZero:true, position:'left', ticks:{color:'rgba(255,255,255,0.45)', font:{family:'DM Mono', size:10}}, grid:{color:'rgba(255,255,255,0.06)'}, title:{display:true, text:'Leads', color:'rgba(255,255,255,0.45)'} },
+        y1: { beginAtZero:true, position:'right', ticks:{color:'rgba(255,255,255,0.45)', font:{family:'DM Mono', size:10}}, grid:{display:false}, title:{display:true, text:'CPL (R$)', color:'rgba(255,255,255,0.45)'} },
+        x: { ticks:{color:'rgba(255,255,255,0.45)', font:{family:'DM Mono', size:10}}, grid:{color:'rgba(255,255,255,0.06)'} }
+      },
+      plugins: {
+        legend: { labels:{color:'#e8e6f0'} },
+        tooltip: { backgroundColor:'#141414', titleColor:'#e8e6f0', bodyColor:'#e8e6f0' }
+      }
+    }
+  });
+
+  loadData();
+});
+
+</script>
+
+</body>
+</html>
