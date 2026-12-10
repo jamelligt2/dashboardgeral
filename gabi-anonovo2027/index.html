@@ -968,6 +968,12 @@ function kpiCard(label, value, cls){
 
 function renderTrafego(fDias, fSales){
   const t = calcTotais(fDias, fSales);
+  // Esta planilha de Meta_Ads (padrão Stract/exportação por Ação) não traz uma
+  // coluna própria de "Clicks" — só Impressions, Reach, Page View e Checkout.
+  // Nesse caso GCOLS.clicks fica -1 (não achou a coluna) o tempo todo, mesmo
+  // com investimento e Page View reais > 0. Diferencia isso de "zero cliques de
+  // verdade" pra não mostrar um funil impossível (0 cliques → 43 page views).
+  const semColunaCliques = GCOLS && GCOLS.clicks === -1;
   document.getElementById('kpi-trafego').innerHTML = [
     kpiCard('Investimento (Meta Ads)', fmtBRL(t.investimento), 'orange'),
     kpiCard('Fat. Tráfego', fmtBRL(t.fatTrafego), 'green'),
@@ -979,21 +985,27 @@ function renderTrafego(fDias, fSales){
     kpiCard('Fat. OB Orgânico', fmtBRL(t.fatOBOrganico)),
     kpiCard('CAC', fmtBRL(t.cac)),
     kpiCard('Ticket Médio', fmtBRL(t.ticketMedio)),
-    kpiCard('Cliques', fmtNum(t.cliques)),
+    kpiCard('Cliques', semColunaCliques ? '<span style="font-size:13px;color:rgba(255,255,255,.4)">não disponível</span>' : fmtNum(t.cliques)),
     kpiCard('Impressões', fmtNum(t.impressions)),
-    kpiCard('CPC', fmtBRL(t.cpc)),
+    kpiCard('CPC', semColunaCliques ? '—' : fmtBRL(t.cpc)),
     kpiCard('CPM', fmtBRL(t.cpm)),
   ].join('');
 
-  // Funil
-  const etapas = [
+  // Funil — quando não há coluna de cliques nessa planilha, começa em Page View
+  // (primeira etapa real disponível) em vez de forçar "Cliques: 0" na frente.
+  const etapas = semColunaCliques ? [
+    {label:'Page View', val:t.pv},
+    {label:'Checkout Iniciado', val:t.ck},
+    {label:'Compras', val:t.vendasTotal},
+  ] : [
     {label:'Cliques', val:t.cliques},
     {label:'Page View', val:t.pv},
     {label:'Checkout Iniciado', val:t.ck},
     {label:'Compras', val:t.vendasTotal},
   ];
   const max = Math.max(1, etapas[0].val);
-  document.getElementById('funil-barras').innerHTML = etapas.map(e=>`
+  document.getElementById('funil-barras').innerHTML = (semColunaCliques ? `
+    <div style="font-size:12px;color:rgba(255,255,255,.45);margin-bottom:10px">⚠️ Essa planilha de Meta Ads não traz uma coluna de "Cliques" pra esse lançamento — funil começa em Page View.</div>` : '') + etapas.map(e=>`
     <div class="funil-bar-wrap">
       <div class="funil-label"><span>${e.label}</span><span>${fmtNum(e.val)}</span></div>
       <div class="funil-bar-bg"><div class="funil-bar-fill" style="width:${Math.min(100, e.val/max*100)}%"></div></div>
@@ -1003,12 +1015,15 @@ function renderTrafego(fDias, fSales){
   const taxaCk = t.pv>0 ? t.ck/t.pv*100 : null;
   const taxaCompra = t.ck>0 ? t.vendasTotal/t.ck*100 : null;
   const taxaGeral = t.cliques>0 ? t.vendasTotal/t.cliques*100 : null;
-  document.getElementById('funil-taxas').innerHTML = [
+  document.getElementById('funil-taxas').innerHTML = (semColunaCliques ? [
+    ['Page View → Checkout', taxaCk],
+    ['Checkout → Compra', taxaCompra],
+  ] : [
     ['Cliques → Page View', taxaPV],
     ['Page View → Checkout', taxaCk],
     ['Checkout → Compra', taxaCompra],
     ['Conversão Geral (Cliques → Compra)', taxaGeral],
-  ].map(([l,v])=>`<div class="taxa-item"><span>${l}</span><span class="taxa-val">${v==null?'—':fmtPct(v,1)}</span></div>`).join('');
+  ]).map(([l,v])=>`<div class="taxa-item"><span>${l}</span><span class="taxa-val">${v==null?'—':fmtPct(v,1)}</span></div>`).join('');
 
   // Gráficos de origem (tráfego pago x orgânico)
   drawDoughnut('chart-traf-origem', 'traf-origem', ['Tráfego (Meta Ads)','Orgânico'], [t.fatTrafego, t.fatOrganico], fmtBRL);
