@@ -491,7 +491,7 @@ function addG(a, r) { a.inv += r.inv; a.reach += r.reach; a.imp += r.imp; a.cliq
   if (r.canal === 'dm') { a.convDm += r.conv; a.invDm += r.inv; } else if (r.canal === 'wpp') { a.convWpp += r.conv; a.invWpp += r.inv; } else {
     // Sem canal no nome: divide meio a meio entre DM e WhatsApp
     a.convOutro += r.conv; a.invOutro += r.inv;
-    a.convDm += r.conv / 2; a.invDm += r.inv / 2; a.convWpp += r.conv / 2; a.invWpp += r.inv / 2;
+    a.invDm += r.inv / 2; a.invWpp += r.inv / 2;   // conversas são divididas no derive (números inteiros)
   }
   if (r.inv > 0 || r.conv > 0) a.canais.add(r.canal); }
 // Vendas do tráfego = compras registradas pelo Gerenciador (Action Omni Purchase).
@@ -499,6 +499,9 @@ function addG(a, r) { a.inv += r.inv; a.reach += r.reach; a.imp += r.imp; a.cliq
 let TK_REF = 0;
 function addS(a, s) { a.vendas++; a.fat += s.fatTotal; a.fatLiq += s.fatLiq; }
 function derive(a) {
+  // Conversas sem canal: metade para cada; se for ímpar, a sobra vai para o WhatsApp
+  const meio = Math.floor(a.convOutro / 2);
+  a.convDm += meio; a.convWpp += a.convOutro - meio;
   a.ticket = div(a.fat, a.vendas);
   a.fatTr = a.vendasTr * TK_REF;   // ticket médio do período selecionado (mesma base em todas as linhas)
   a.vendasOrg = Math.max(0, a.vendas - a.vendasTr); a.fatOrg = Math.max(0, a.fat - a.fatTr);
@@ -648,7 +651,7 @@ function renderVisao(T, fs, dias) {
   document.getElementById('tbl-dia').innerHTML = `<thead><tr><th>Data</th><th>Invest.</th><th>Conversas</th><th>DM</th><th>WhatsApp</th><th>Custo/Conv.</th><th>Fat. Total</th><th>ROAS</th><th>Vendas</th><th>Tráfego</th><th>Orgânicas</th><th>Ticket Médio</th><th>CAC</th></tr></thead><tbody>${rows}
     <tr class="total"><td>Total</td><td>${BRL(T.inv)}</td><td>${NUM(T.conv)}</td><td>${NUM(T.convDm)}</td><td>${NUM(T.convWpp)}</td><td>${BRL(T.cpconv)}</td><td>${BRL(T.fat)}</td><td>${X(T.roas)}</td><td>${NUM(T.vendas)}</td><td>${NUM(T.vendasTr)}</td><td>${NUM(T.vendasOrg)}</td><td>${BRL(T.ticket)}</td><td>${BRL(T.cac)}</td></tr></tbody>`;
   const canRows = [['Direct (DM)', T.invDm, T.convDm], ['WhatsApp', T.invWpp, T.convWpp]];
-  document.getElementById('tbl-canal').innerHTML = `<thead><tr><th>Canal</th><th>Invest.</th><th>Conversas</th><th>Custo/Conv.</th><th>% Conversas</th></tr></thead><tbody>${canRows.map(([n, i, c]) => `<tr><td>${n}</td><td>${BRL(i)}</td><td>${NUM(c)}</td><td>${BRL(div(i, c))}</td><td>${PCT(div(c, T.conv))}</td></tr>`).join('')}${T.convOutro || T.invOutro ? `<tr><td colspan="5" style="font-family:'DM Sans';color:rgba(255,255,255,.4);white-space:normal">Inclui ${NUM(T.convOutro)} conversas (${BRL(T.invOutro)}) de campanhas sem DM/WhatsApp no nome, divididas meio a meio entre os dois canais.</td></tr>` : ''}</tbody>`;
+  document.getElementById('tbl-canal').innerHTML = `<thead><tr><th>Canal</th><th>Invest.</th><th>Conversas</th><th>Custo/Conv.</th><th>% Conversas</th></tr></thead><tbody>${canRows.map(([n, i, c]) => `<tr><td>${n}</td><td>${BRL(i)}</td><td>${NUM(c)}</td><td>${BRL(div(i, c))}</td><td>${PCT(div(c, T.conv))}</td></tr>`).join('')}${T.convOutro || T.invOutro ? `<tr><td colspan="5" style="font-family:'DM Sans';color:rgba(255,255,255,.4);white-space:normal">Inclui ${NUM(T.convOutro)} conversas (${BRL(T.invOutro)}) de campanhas sem DM/WhatsApp no nome, divididas meio a meio entre os dois canais (a sobra de número ímpar vai para o WhatsApp).</td></tr>` : ''}</tbody>`;
   // Campanhas
   const [f, t] = getRange();
   const { campanhas } = buildCriPubMaps(f, t);
