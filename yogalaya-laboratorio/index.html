@@ -159,8 +159,8 @@ tr.total td{font-weight:700;color:#ff6b2b;border-top:1px solid rgba(255,107,43,.
     <div class="taxa-grid" id="funil-taxas"></div>
   </div>
   <div class="chart-grid-2x2">
-    <div class="chart-card"><h4>Investimento × Conversas por dia</h4><canvas id="ch-inv-conv"></canvas></div>
-    <div class="chart-card"><h4>Custo por conversa por dia</h4><canvas id="ch-cpconv"></canvas></div>
+    <div class="chart-card"><h4>Investimento × Conversas (DM e WhatsApp) por dia</h4><canvas id="ch-inv-conv"></canvas></div>
+    <div class="chart-card"><h4>Custo por conversa por dia — DM × WhatsApp</h4><canvas id="ch-cpconv"></canvas></div>
   </div>
   <div class="sec-title">Compradores no período <span id="sales-count" style="color:rgba(255,255,255,.35);font-weight:400"></span></div>
   <div class="sales-strip" id="sales-strip"></div>
@@ -176,7 +176,8 @@ tr.total td{font-weight:700;color:#ff6b2b;border-top:1px solid rgba(255,107,43,.
   <div class="sec-title">Dia a dia</div>
   <div class="tbl-wrap"><table id="tbl-dia"></table></div>
   <div class="two-col">
-    <div><div class="sec-title">Por campanha</div><div class="tbl-wrap"><table id="tbl-camp"></table></div></div>
+    <div><div class="sec-title">Por canal da conversa</div><div class="tbl-wrap"><table id="tbl-canal"></table></div>
+         <div class="sec-title">Por campanha</div><div class="tbl-wrap"><table id="tbl-camp"></table></div></div>
     <div><div class="sec-title">Vendas por oferta</div><div class="tbl-wrap"><table id="tbl-oferta"></table></div>
          <div class="sec-title">Vendas por forma de pagamento</div><div class="tbl-wrap"><table id="tbl-pag"></table></div></div>
   </div>
@@ -191,6 +192,8 @@ tr.total td{font-weight:700;color:#ff6b2b;border-top:1px solid rgba(255,107,43,.
     <span class="cri-sort-label">Ordenar por:</span>
     <button class="cri-sort-btn active" onclick="setCriSort('inv',this)">Investimento</button>
     <button class="cri-sort-btn" onclick="setCriSort('conv',this)">Conversas</button>
+    <button class="cri-sort-btn" onclick="setCriSort('convDm',this)">Conv. DM</button>
+    <button class="cri-sort-btn" onclick="setCriSort('convWpp',this)">Conv. WhatsApp</button>
     <button class="cri-sort-btn" onclick="setCriSort('cpconv',this)">Custo/Conversa</button>
     <button class="cri-sort-btn" onclick="setCriSort('ctr',this)">CTR</button>
     <button class="cri-sort-btn" onclick="setCriSort('cpc',this)">CPC</button>
@@ -223,7 +226,7 @@ tr.total td{font-weight:700;color:#ff6b2b;border-top:1px solid rgba(255,107,43,.
   <div class="chart-grid-2x2">
     <div class="chart-card"><h4>Investimento por semana</h4><canvas id="ch-sem-inv"></canvas></div>
     <div class="chart-card"><h4>CTR por semana</h4><canvas id="ch-sem-ctr"></canvas></div>
-    <div class="chart-card"><h4>Conversas por semana</h4><canvas id="ch-sem-conv"></canvas></div>
+    <div class="chart-card"><h4>Conversas por semana — DM × WhatsApp</h4><canvas id="ch-sem-conv"></canvas></div>
     <div class="chart-card"><h4>Vendas por semana</h4><canvas id="ch-sem-vendas"></canvas></div>
   </div>
   <div class="tbl-wrap"><table id="tbl-sem"></table></div>
@@ -286,6 +289,13 @@ const CONFIG = {
   },
 
   // utm_source normalizado (sem espaço/_/-, minúsculo) que conta como tráfego pago
+  // ── Canal da conversa (DM x WhatsApp) ─────────────────────────────
+  // O Gerenciador traz só o total de conversas, então o canal sai do nome
+  // da campanha + conjunto. Testado nesta ordem; o que não bater = "Não identificado".
+  CANAIS: [
+    { id: 'wpp', nome: 'WhatsApp', regex: /(wpp|whats|zap|numero|número)/i },
+    { id: 'dm',  nome: 'Direct (DM)', regex: /(\[dm\]|\bdm\b|direct)/i },
+  ],
   FONTES_TRAFEGO: ['metaads', 'meta', 'facebook', 'fb', 'facebookads', 'paid'],
 };
 
@@ -356,6 +366,8 @@ async function fetchSheetCSV(sheetName) {
   }
 }
 
+function canalDe(txt) { const c = CONFIG.CANAIS.find(c => c.regex.test(txt)); return c ? c.id : 'outro'; }
+const CANAL_NOME = id => (CONFIG.CANAIS.find(c => c.id === id) || { nome: 'Não identificado' }).nome;
 // ── Processamento: Gerenciador ──────────────────────────────────────
 function processGerenciador(rows) {
   const hdr = rows[0] || [], C = {};
@@ -370,6 +382,7 @@ function processGerenciador(rows) {
       ad: String(g('ad') || '').trim(), link: String(g('link') || '').trim(),
       inv: money(g('inv')), reach: money(g('reach')), imp: money(g('imp')),
       cliques: money(g('cliques')), conv: money(g('conv')), compras: money(g('compras')),
+      canal: canalDe(String(g('campaign') || '') + ' ' + String(g('adset') || '')),
     });
   }
   return out;
@@ -472,8 +485,10 @@ function showTab(id, el) {
 }
 
 // ── Agregações ──────────────────────────────────────────────────────
-const blank = () => ({ inv: 0, reach: 0, imp: 0, cliques: 0, conv: 0, compras: 0, vendas: 0, vendasTr: 0, fat: 0, fatTr: 0, fatLiq: 0 });
-function addG(a, r) { a.inv += r.inv; a.reach += r.reach; a.imp += r.imp; a.cliques += r.cliques; a.conv += r.conv; a.compras += r.compras; a.vendasTr += r.compras; }
+const blank = () => ({ convDm: 0, convWpp: 0, convOutro: 0, invDm: 0, invWpp: 0, invOutro: 0, canais: new Set(), inv: 0, reach: 0, imp: 0, cliques: 0, conv: 0, compras: 0, vendas: 0, vendasTr: 0, fat: 0, fatTr: 0, fatLiq: 0 });
+function addG(a, r) { a.inv += r.inv; a.reach += r.reach; a.imp += r.imp; a.cliques += r.cliques; a.conv += r.conv; a.compras += r.compras; a.vendasTr += r.compras;
+  if (r.canal === 'dm') { a.convDm += r.conv; a.invDm += r.inv; } else if (r.canal === 'wpp') { a.convWpp += r.conv; a.invWpp += r.inv; } else { a.convOutro += r.conv; a.invOutro += r.inv; }
+  if (r.inv > 0 || r.conv > 0) a.canais.add(r.canal); }
 // Vendas do tráfego = compras registradas pelo Gerenciador (Action Omni Purchase).
 // O Gerenciador não traz valor, então o faturamento do tráfego é estimado: vendas × ticket médio real.
 let TK_REF = 0;
@@ -483,7 +498,7 @@ function derive(a) {
   a.fatTr = a.vendasTr * TK_REF;   // ticket médio do período selecionado (mesma base em todas as linhas)
   a.vendasOrg = Math.max(0, a.vendas - a.vendasTr); a.fatOrg = Math.max(0, a.fat - a.fatTr);
   a.ctr = div(a.cliques, a.imp); a.cpc = div(a.inv, a.cliques); a.cpm = div(a.inv, a.imp) * 1000;
-  a.cpconv = div(a.inv, a.conv); a.txConv = div(a.conv, a.cliques);
+  a.cpconv = div(a.inv, a.conv); a.cpDm = div(a.invDm, a.convDm); a.cpWpp = div(a.invWpp, a.convWpp); a.txConv = div(a.conv, a.cliques);
   a.roas = div(a.fat, a.inv); a.roasTr = div(a.fatTr, a.inv); a.cac = div(a.inv, a.vendas); a.cacTr = div(a.inv, a.vendasTr);
   a.ticket = div(a.fat, a.vendas); return a;
 }
@@ -530,6 +545,7 @@ function chart(id, cfg) {
   }, cfg.options || {});
   CHARTS[id] = new Chart(el, cfg);
 }
+const canalTxt = c => [...c.canais].map(CANAL_NOME).join(' + ') || '—';
 const kpi = (label, val, cls = '', sub = '') => `<div class="kpi-card"><div class="kpi-label">${label}</div><div class="kpi-value ${cls}">${val}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ''}</div>`;
 const roasCls = v => !v ? '' : v >= 3 ? 'green' : v >= 1 ? 'yellow' : 'red';
 
@@ -550,8 +566,10 @@ function renderAll() {
 function renderTrafego(T, fs, dias) {
   document.getElementById('kpi-trafego').innerHTML = [
     kpi('Investimento (Meta Ads)', BRL(T.inv), 'orange'),
-    kpi('Conversas iniciadas', NUM(T.conv), 'orange'),
-    kpi('Custo por conversa', BRL(T.cpconv)),
+    kpi('Conversas iniciadas', NUM(T.conv), 'orange', `custo médio ${BRL(T.cpconv)}`),
+    kpi('Conversas Direct (DM)', NUM(T.convDm), 'orange', `custo/conv. ${BRL(T.cpDm)} · invest. ${BRL(T.invDm)}`),
+    kpi('Conversas WhatsApp', NUM(T.convWpp), 'orange', `custo/conv. ${BRL(T.cpWpp)} · invest. ${BRL(T.invWpp)}`),
+    ...(T.convOutro || T.invOutro ? [kpi('Conversas não identificadas', NUM(T.convOutro), '', `campanhas sem DM/WhatsApp no nome · invest. ${BRL(T.invOutro)}`)] : []),
     kpi('Vendas Tráfego', NUM(T.vendasTr), 'green', 'compras registradas no Gerenciador'),
     kpi('Fat. Tráfego (est.)', BRL(T.fatTr), 'green', 'vendas do tráfego × ticket médio'),
     kpi('ROAS Tráfego (est.)', X(div(T.fatTr, T.inv)), roasCls(div(T.fatTr, T.inv))),
@@ -586,10 +604,13 @@ function renderTrafego(T, fs, dias) {
   chart('ch-inv-conv', {
     type: 'bar', data: { labels: lbl, datasets: [
       { label: 'Investimento (R$)', data: dias.map(d => +d.inv.toFixed(2)), backgroundColor: C1, yAxisID: 'y' },
-      { label: 'Conversas', data: dias.map(d => d.conv), type: 'line', borderColor: C2, backgroundColor: C2, yAxisID: 'y1', tension: .3 }] },
+      { label: 'Conversas DM', data: dias.map(d => d.convDm), type: 'line', borderColor: C2, backgroundColor: C2, yAxisID: 'y1', tension: .3 },
+      { label: 'Conversas WhatsApp', data: dias.map(d => d.convWpp), type: 'line', borderColor: '#2ecc71', backgroundColor: '#2ecc71', yAxisID: 'y1', tension: .3 }] },
     options: { scales: { x: { ticks: { color: 'rgba(255,255,255,.45)', font: { size: 10 } }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: 'rgba(255,255,255,.45)' }, grid: { color: 'rgba(255,255,255,.06)' } }, y1: { position: 'right', beginAtZero: true, ticks: { color: 'rgba(255,255,255,.45)' }, grid: { display: false } } } }
   });
-  chart('ch-cpconv', { type: 'line', data: { labels: lbl, datasets: [{ label: 'Custo/conversa (R$)', data: dias.map(d => d.conv ? +d.cpconv.toFixed(2) : null), borderColor: C1, backgroundColor: 'rgba(255,107,43,.15)', fill: true, tension: .3, spanGaps: true }] } });
+  chart('ch-cpconv', { type: 'line', data: { labels: lbl, datasets: [
+    { label: 'Custo/conv. DM (R$)', data: dias.map(d => d.convDm ? +d.cpDm.toFixed(2) : null), borderColor: C2, backgroundColor: C2, tension: .3, spanGaps: true },
+    { label: 'Custo/conv. WhatsApp (R$)', data: dias.map(d => d.convWpp ? +d.cpWpp.toFixed(2) : null), borderColor: '#2ecc71', backgroundColor: '#2ecc71', tension: .3, spanGaps: true }] } });
   document.getElementById('sales-count').textContent = `(${fs.length})`;
   document.getElementById('sales-strip').innerHTML = fs.length ? fs.map(s => `
     <div class="sale-card">
@@ -618,14 +639,16 @@ function renderVisao(T, fs, dias) {
     { label: 'Faturamento', data: dias.map(d => +d.fat.toFixed(2)), backgroundColor: C1 },
     { label: 'Investimento', data: dias.map(d => +d.inv.toFixed(2)), backgroundColor: C2 }] } });
   chart('ch-vendas', { type: 'bar', data: { labels: lbl, datasets: [{ label: 'Vendas', data: dias.map(d => d.vendas), backgroundColor: C1 }] }, options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1, color: 'rgba(255,255,255,.45)' }, grid: { color: 'rgba(255,255,255,.06)' } }, x: { ticks: { color: 'rgba(255,255,255,.45)', font: { size: 10 } }, grid: { display: false } } } } });
-  const rows = [...dias].reverse().map(d => `<tr><td>${d.key.split('-').reverse().join('/')}</td><td>${BRL(d.inv)}</td><td>${NUM(d.conv)}</td><td>${BRL(d.cpconv)}</td><td>${BRL(d.fat)}</td><td class="${roasCls(d.roas)}">${X(d.roas)}</td><td>${NUM(d.vendas)}</td><td>${NUM(d.vendasTr)}</td><td>${NUM(d.vendasOrg)}</td><td>${BRL(d.ticket)}</td><td>${BRL(d.cac)}</td></tr>`).join('');
-  document.getElementById('tbl-dia').innerHTML = `<thead><tr><th>Data</th><th>Invest.</th><th>Conversas</th><th>Custo/Conv.</th><th>Fat. Total</th><th>ROAS</th><th>Vendas</th><th>Tráfego</th><th>Orgânicas</th><th>Ticket Médio</th><th>CAC</th></tr></thead><tbody>${rows}
-    <tr class="total"><td>Total</td><td>${BRL(T.inv)}</td><td>${NUM(T.conv)}</td><td>${BRL(T.cpconv)}</td><td>${BRL(T.fat)}</td><td>${X(T.roas)}</td><td>${NUM(T.vendas)}</td><td>${NUM(T.vendasTr)}</td><td>${NUM(T.vendasOrg)}</td><td>${BRL(T.ticket)}</td><td>${BRL(T.cac)}</td></tr></tbody>`;
+  const rows = [...dias].reverse().map(d => `<tr><td>${d.key.split('-').reverse().join('/')}</td><td>${BRL(d.inv)}</td><td>${NUM(d.conv)}</td><td>${NUM(d.convDm)}</td><td>${NUM(d.convWpp)}</td><td>${BRL(d.cpconv)}</td><td>${BRL(d.fat)}</td><td class="${roasCls(d.roas)}">${X(d.roas)}</td><td>${NUM(d.vendas)}</td><td>${NUM(d.vendasTr)}</td><td>${NUM(d.vendasOrg)}</td><td>${BRL(d.ticket)}</td><td>${BRL(d.cac)}</td></tr>`).join('');
+  document.getElementById('tbl-dia').innerHTML = `<thead><tr><th>Data</th><th>Invest.</th><th>Conversas</th><th>DM</th><th>WhatsApp</th><th>Custo/Conv.</th><th>Fat. Total</th><th>ROAS</th><th>Vendas</th><th>Tráfego</th><th>Orgânicas</th><th>Ticket Médio</th><th>CAC</th></tr></thead><tbody>${rows}
+    <tr class="total"><td>Total</td><td>${BRL(T.inv)}</td><td>${NUM(T.conv)}</td><td>${NUM(T.convDm)}</td><td>${NUM(T.convWpp)}</td><td>${BRL(T.cpconv)}</td><td>${BRL(T.fat)}</td><td>${X(T.roas)}</td><td>${NUM(T.vendas)}</td><td>${NUM(T.vendasTr)}</td><td>${NUM(T.vendasOrg)}</td><td>${BRL(T.ticket)}</td><td>${BRL(T.cac)}</td></tr></tbody>`;
+  const canRows = [['Direct (DM)', T.invDm, T.convDm], ['WhatsApp', T.invWpp, T.convWpp], ['Não identificado', T.invOutro, T.convOutro]].filter(r => r[1] || r[2]);
+  document.getElementById('tbl-canal').innerHTML = `<thead><tr><th>Canal</th><th>Invest.</th><th>Conversas</th><th>Custo/Conv.</th><th>% Conversas</th></tr></thead><tbody>${canRows.map(([n, i, c]) => `<tr><td>${n}</td><td>${BRL(i)}</td><td>${NUM(c)}</td><td>${BRL(div(i, c))}</td><td>${PCT(div(c, T.conv))}</td></tr>`).join('')}</tbody>`;
   // Campanhas
   const [f, t] = getRange();
   const { campanhas } = buildCriPubMaps(f, t);
   campanhas.sort((a, b) => b.inv - a.inv);
-  document.getElementById('tbl-camp').innerHTML = `<thead><tr><th>Campanha</th><th>Invest.</th><th>Cliques</th><th>CTR</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas Tráfego</th><th>CAC</th></tr></thead><tbody>${campanhas.map(c => `<tr><td>${c.ativo ? '🟢' : '⚪'} ${esc(c.nome)}</td><td>${BRL(c.inv)}</td><td>${NUM(c.cliques)}</td><td>${PCT(c.ctr)}</td><td>${NUM(c.conv)}</td><td>${BRL(c.cpconv)}</td><td>${NUM(c.vendasTr)}</td><td>${BRL(div(c.inv, c.vendasTr))}</td></tr>`).join('')}</tbody>`;
+  document.getElementById('tbl-camp').innerHTML = `<thead><tr><th>Campanha</th><th>Canal</th><th>Invest.</th><th>Cliques</th><th>CTR</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas Tráfego</th><th>CAC</th></tr></thead><tbody>${campanhas.map(c => `<tr><td>${c.ativo ? '🟢' : '⚪'} ${esc(c.nome)}</td><td>${canalTxt(c)}</td><td>${BRL(c.inv)}</td><td>${NUM(c.cliques)}</td><td>${PCT(c.ctr)}</td><td>${NUM(c.conv)}</td><td>${BRL(c.cpconv)}</td><td>${NUM(c.vendasTr)}</td><td>${BRL(div(c.inv, c.vendasTr))}</td></tr>`).join('')}</tbody>`;
   const grp = (fn) => { const m = new Map(); fs.forEach(s => { const k = fn(s) || '—'; if (!m.has(k)) m.set(k, { n: 0, fat: 0 }); const o = m.get(k); o.n++; o.fat += s.fatTotal; }); return [...m.entries()].sort((a, b) => b[1].fat - a[1].fat); };
   const tblG = (id, title, list) => document.getElementById(id).innerHTML = `<thead><tr><th>${title}</th><th>Vendas</th><th>Faturamento</th><th>Ticket</th><th>% Fat.</th></tr></thead><tbody>${list.map(([k, o]) => `<tr><td>${esc(k)}</td><td>${o.n}</td><td>${BRL(o.fat)}</td><td>${BRL(div(o.fat, o.n))}</td><td>${PCT(div(o.fat, T.fat))}</td></tr>`).join('') || '<tr><td colspan="5">—</td></tr>'}</tbody>`;
   tblG('tbl-oferta', 'Oferta', grp(s => s.oferta));
@@ -653,7 +676,7 @@ function renderCriPub(f, t) {
       <div class="cri-card-header"><div class="cri-name">${esc(c.nome)}<div class="cri-camp">${c.campList.map(esc).join('<br>')}</div></div><span class="cri-badge ${c.ativo ? 'ativo' : 'inativo'}">${c.ativo ? 'Ativo' : 'Inativo'}</span></div>
       <div class="cri-metrics">
         <div class="cri-metric"><span class="cri-metric-label">Investimento</span><span class="cri-metric-val hl">${BRL(c.inv)}</span></div>
-        <div class="cri-metric"><span class="cri-metric-label">Conversas</span><span class="cri-metric-val hl">${NUM(c.conv)}</span></div>
+        <div class="cri-metric"><span class="cri-metric-label">Conversas · ${canalTxt(c)}</span><span class="cri-metric-val hl">${NUM(c.conv)}</span></div>
         <div class="cri-metric"><span class="cri-metric-label">Custo/Conversa</span><span class="cri-metric-val">${BRL(c.cpconv)}</span></div>
         <div class="cri-metric"><span class="cri-metric-label">Impressões</span><span class="cri-metric-val">${NUM(c.imp)}</span></div>
         <div class="cri-metric"><span class="cri-metric-label">CTR</span><span class="cri-metric-val">${PCT(c.ctr)}</span></div>
@@ -663,8 +686,8 @@ function renderCriPub(f, t) {
       </div>
       ${c.link ? `<a class="cri-link" href="${esc(c.link)}" target="_blank" rel="noopener">🔗 ${esc(c.link.replace('https://www.', ''))}</a>` : ''}
     </div>`).join('') || '<div style="color:rgba(255,255,255,.4);font-size:12px">Nenhum criativo no período.</div>';
-  const head = `<thead><tr><th>Nome</th><th>Status</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>CPM</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas Tráfego</th><th>Fat. (est.)</th><th>ROAS (est.)</th></tr></thead>`;
-  const row = c => `<tr><td>${esc(c.nome)}${c.campList.length === 1 ? ` <span style="color:rgba(255,255,255,.3);font-size:10px">· ${esc(c.campList[0])}</span>` : ''}</td><td>${c.ativo ? '🟢' : '⚪'}</td><td>${BRL(c.inv)}</td><td>${NUM(c.imp)}</td><td>${NUM(c.cliques)}</td><td>${PCT(c.ctr)}</td><td>${BRL(c.cpc)}</td><td>${BRL(c.cpm)}</td><td>${NUM(c.conv)}</td><td>${BRL(c.cpconv)}</td><td>${NUM(c.vendasTr)}</td><td>${BRL(c.fatTr)}</td><td>${X(div(c.fatTr, c.inv))}</td></tr>`;
+  const head = `<thead><tr><th>Nome</th><th>Status</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>CPM</th><th>Canal</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas Tráfego</th><th>Fat. (est.)</th><th>ROAS (est.)</th></tr></thead>`;
+  const row = c => `<tr><td>${esc(c.nome)}${c.campList.length === 1 ? ` <span style="color:rgba(255,255,255,.3);font-size:10px">· ${esc(c.campList[0])}</span>` : ''}</td><td>${c.ativo ? '🟢' : '⚪'}</td><td>${BRL(c.inv)}</td><td>${NUM(c.imp)}</td><td>${NUM(c.cliques)}</td><td>${PCT(c.ctr)}</td><td>${BRL(c.cpc)}</td><td>${BRL(c.cpm)}</td><td>${canalTxt(c)}</td><td>${NUM(c.conv)}</td><td>${BRL(c.cpconv)}</td><td>${NUM(c.vendasTr)}</td><td>${BRL(c.fatTr)}</td><td>${X(div(c.fatTr, c.inv))}</td></tr>`;
   document.getElementById('tbl-cri').innerHTML = head + '<tbody>' + cris.map(row).join('') + '</tbody>';
   const pubs = sortList(filt(publicos, pubFilter), pubSort);
   document.getElementById('pub-grid').innerHTML = pubs.map(p => `
@@ -672,7 +695,7 @@ function renderCriPub(f, t) {
       <div class="pub-card-header"><div class="pub-name">${esc(p.nome)}<div class="cri-camp">${p.campList.map(esc).join('<br>')}</div></div><span class="cri-badge ${p.ativo ? 'ativo' : 'inativo'}">${p.ativo ? 'Ativo' : 'Inativo'}</span></div>
       <div class="pub-metrics">
         <div class="pub-metric"><div class="pub-metric-val">${BRL(p.inv)}</div><div class="pub-metric-lbl">Investimento</div></div>
-        <div class="pub-metric"><div class="pub-metric-val">${NUM(p.conv)}</div><div class="pub-metric-lbl">Conversas</div></div>
+        <div class="pub-metric"><div class="pub-metric-val">${NUM(p.conv)}</div><div class="pub-metric-lbl">Conv. ${canalTxt(p)}</div></div>
         <div class="pub-metric"><div class="pub-metric-val">${BRL(p.cpconv)}</div><div class="pub-metric-lbl">Custo/Conv.</div></div>
         <div class="pub-metric"><div class="pub-metric-val neutral">${PCT(p.ctr)}</div><div class="pub-metric-lbl">CTR</div></div>
         <div class="pub-metric"><div class="pub-metric-val neutral">${BRL(p.cpc)}</div><div class="pub-metric-lbl">CPC</div></div>
@@ -684,7 +707,7 @@ function renderCriPub(f, t) {
 
 function renderPeriodo(f, t) {
   const tbl = (id, list, lblFn) => {
-    document.getElementById(id).innerHTML = `<thead><tr><th>Período</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas</th><th>Tráfego</th><th>Fat.</th><th>ROAS</th><th>CAC</th></tr></thead><tbody>${[...list].reverse().map(w => `<tr><td>${lblFn(w.key)}</td><td>${BRL(w.inv)}</td><td>${NUM(w.imp)}</td><td>${NUM(w.cliques)}</td><td>${PCT(w.ctr)}</td><td>${BRL(w.cpc)}</td><td>${NUM(w.conv)}</td><td>${BRL(w.cpconv)}</td><td>${NUM(w.vendas)}</td><td>${NUM(w.vendasTr)}</td><td>${BRL(w.fat)}</td><td class="${roasCls(w.roas)}">${X(w.roas)}</td><td>${BRL(w.cac)}</td></tr>`).join('')}</tbody>`;
+    document.getElementById(id).innerHTML = `<thead><tr><th>Período</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>Conversas</th><th>DM</th><th>WhatsApp</th><th>Custo DM</th><th>Custo WPP</th><th>Vendas</th><th>Tráfego</th><th>Fat.</th><th>ROAS</th><th>CAC</th></tr></thead><tbody>${[...list].reverse().map(w => `<tr><td>${lblFn(w.key)}</td><td>${BRL(w.inv)}</td><td>${NUM(w.imp)}</td><td>${NUM(w.cliques)}</td><td>${PCT(w.ctr)}</td><td>${BRL(w.cpc)}</td><td>${NUM(w.conv)}</td><td>${NUM(w.convDm)}</td><td>${NUM(w.convWpp)}</td><td>${BRL(w.cpDm)}</td><td>${BRL(w.cpWpp)}</td><td>${NUM(w.vendas)}</td><td>${NUM(w.vendasTr)}</td><td>${BRL(w.fat)}</td><td class="${roasCls(w.roas)}">${X(w.roas)}</td><td>${BRL(w.cac)}</td></tr>`).join('')}</tbody>`;
   };
   const wkLbl = k => { const e = new Date(k + 'T12:00:00'); e.setDate(e.getDate() + 6); return `${DBR(k)} – ${DBR(e.toISOString().slice(0, 10))}`; };
   const sem = groupBy(weekKey, f, t);
@@ -692,7 +715,10 @@ function renderPeriodo(f, t) {
   const sl = sem.map(w => wkLbl(w.key));
   chart('ch-sem-inv', { type: 'bar', data: { labels: sl, datasets: [{ label: 'Investimento', data: sem.map(w => +w.inv.toFixed(2)), backgroundColor: C1 }] } });
   chart('ch-sem-ctr', { type: 'line', data: { labels: sl, datasets: [{ label: 'CTR (%)', data: sem.map(w => +(w.ctr * 100).toFixed(2)), borderColor: C2, backgroundColor: C2, tension: .3 }] } });
-  chart('ch-sem-conv', { type: 'bar', data: { labels: sl, datasets: [{ label: 'Conversas', data: sem.map(w => w.conv), backgroundColor: C2 }] } });
+  chart('ch-sem-conv', { type: 'bar', data: { labels: sl, datasets: [
+    { label: 'DM', data: sem.map(w => w.convDm), backgroundColor: C2, stack: 'c' },
+    { label: 'WhatsApp', data: sem.map(w => w.convWpp), backgroundColor: 'rgba(46,204,113,.8)', stack: 'c' },
+    { label: 'Não identif.', data: sem.map(w => w.convOutro), backgroundColor: 'rgba(255,255,255,.25)', stack: 'c' }] }, options: { scales: { x: { stacked: true, ticks: { color: 'rgba(255,255,255,.45)', font: { size: 10 } }, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { color: 'rgba(255,255,255,.45)' }, grid: { color: 'rgba(255,255,255,.06)' } } } } });
   chart('ch-sem-vendas', { type: 'bar', data: { labels: sl, datasets: [{ label: 'Vendas', data: sem.map(w => w.vendas), backgroundColor: C1 }] } });
   const mesLbl = k => MESES[+k.slice(5, 7) - 1] + '/' + k.slice(0, 4);
   const mes = groupBy(d => d.slice(0, 7), f, t);
