@@ -142,12 +142,17 @@ details.diag li{list-style:none;padding:2px 0;font-family:'DM Mono',monospace;fo
     <button class="preset-btn active" id="btn-all" onclick="setPreset('all',this)">Tudo</button>
     <span class="range-info" id="range-info"></span>
     <button class="preset-btn" onclick="loadData()" style="margin-left:4px">🔄 Atualizar</button>
+    <span class="period-sep" style="margin-left:10px">|</span>
+    <button class="preset-btn active" id="btn-mode-com" onclick="setMode('com')" title="Faturamento e ROAS com as renovações mensais">Com recorrência</button>
+    <button class="preset-btn" id="btn-mode-sem" onclick="setMode('sem')" title="Faturamento e ROAS só das assinaturas novas">Sem recorrência</button>
   </div>
   <div>
     <div class="brand" id="brand-title">📦 Produto · Cliente</div>
     <div class="subtitle" id="brand-subtitle">Dashboard de Performance — Perpétuo · Jamelli GT</div>
   </div>
 </div>
+
+<div id="mode-note" style="padding:6px 24px;font-size:12px;color:rgba(255,255,255,.55)"></div>
 
 <div class="tabs">
   <div class="tab active" onclick="showTab('trafego',this)">📊 Tráfego</div>
@@ -325,6 +330,7 @@ const CONFIG = {
     utmCampaign: 'data.utm.campaign',
     utmMedium:   'data.utm.medium',
     utmContent:  'data.utm.content',
+    cobrAuto:    'cobranca.automatica',
   },
 
   // ── Colunas do Gerenciador ────────────────────────────────────────
@@ -521,7 +527,7 @@ function isoToBR(iso){
 function realignEduzz(rows){
   const HDR=['event','data.id','data.status','data.buyer.name','data.buyer.email','data.items[0].productId','data.items[0].name',
              'data.price.paid.value','data.price.value','data.paidAt','data.createdAt',
-             'data.utm.source','data.utm.campaign','data.utm.medium','data.utm.content'];
+             'data.utm.source','data.utm.campaign','data.utm.medium','data.utm.content','cobranca.automatica'];
   const out=[HDR];
   for(let i=1;i<rows.length;i++){
     const r=rows[i].map(x=>String(x==null?'':x).trim());
@@ -532,10 +538,13 @@ function realignEduzz(rows){
     const utm = sh>0 ? r.slice(23,27) : ['','','',''];
     let iName=-1; for(let j=27;j<r.length;j++){ if(/stories maternos/i.test(r[j]) && !r[j].startsWith('[')){ iName=j; break; } }
     const isos=r.filter(x=>RX_ISO.test(x)); const last=isos.length?isos[isos.length-1]:'';
+    // cobrança automática de assinatura: a fatura foi criada pela Eduzz 3+ dias antes de ser paga
+    // (compra no checkout é criada e paga na mesma hora)
+    const auto = last && (new Date(last.replace(/Z?$/,'Z')) - new Date(r[first].replace(/Z?$/,'Z')))/86400000 >= 3;
     out.push([r[1], r[2], r[3], r[5], r[7],
               iName>0 ? r[iName-1] : '', iName>0 ? r[iName] : '',
               r[29+sh]||'', r[27+sh]||'', last?isoToBR(last):'', '',
-              utm[0],utm[1],utm[2],utm[3]]);
+              utm[0],utm[1],utm[2],utm[3], auto?'1':'']);
   }
   return out;
 }
@@ -595,7 +604,7 @@ function processSales(rows){
     const fatOB=Math.max(0, inicial-CONFIG.PRODUTO_PRECO_BASE);
     const temOB=fatOB>0.01;
     const s={
-      data, nome:g('cliente'), email:g('email'), fatura:g('fatura'),
+      data, nome:g('cliente'), email:g('email'), fatura:g('fatura'), cobrAuto:g('cobrAuto')==='1',
       fatTotal:total, fatPrincipal:total-fatOB, fatOB, temOB,
       utmSource:g('utmSource'), utmMedium:g('utmMedium'), utmCampaign:g('utmCampaign'), utmContent:g('utmContent'),
     };
@@ -613,6 +622,7 @@ function processSales(rows){
       const k=norm(s.email)||norm(s.nome);
       if(!k){ continue; }
       const o=first.get(k);
+      if(s.cobrAuto && !o){ s.renov=true; diag.renovacoes++; diag.renovSemOrigem=(diag.renovSemOrigem||0)+1; first.set(k,s); continue; } // cobrança automática de assinatura que começou antes da planilha
       if(!o){ first.set(k,s); continue; }
       s.renov=true; diag.renovacoes++;
       s.trafego=o.trafego;           // renovação herda a origem da assinatura original
@@ -645,10 +655,17 @@ const inRange=(d,from,to)=>(!from||d>=from)&&(!to||d<=to);
 const zeroDay=d=>({data:d,inv:0,imp:0,clicks:0,pv:0,ck:0,pur:0,vv:0,vendas:0,vT:0,vO:0,fat:0,fatT:0,fatO:0,obT:0,obO:0,nObT:0,nObO:0,nRen:0,fatRen:0,fatNovo:0,fatNovoT:0});
 
 function addG(t,g){ t.inv+=g.inv; t.imp+=g.imp; t.clicks+=g.clicks; t.pv+=g.pv; t.ck+=g.ck; t.pur+=g.pur; t.vv+=g.vv; }
+let MODE='com';   // 'com' = faturamento com recorrência (renovações incluídas) · 'sem' = só assinaturas novas
 function addS(t,s){
+  if(s.renov){
+    t.nRen=(t.nRen||0)+1; t.fatRen=(t.fatRen||0)+s.fatTotal;   // renovações sempre contadas à parte
+    if(MODE==='sem') return;                                   // visão sem recorrência: renovação não entra no faturamento
+    t.fat+=s.fatTotal;
+    if(s.trafego) t.fatT+=s.fatTotal; else t.fatO+=s.fatTotal;
+    return;                                                    // renovação: só faturamento
+  }
   t.fat+=s.fatTotal;
   if(s.trafego) t.fatT+=s.fatTotal; else t.fatO+=s.fatTotal;
-  if(s.renov){ t.nRen=(t.nRen||0)+1; t.fatRen=(t.fatRen||0)+s.fatTotal; return; }   // renovação: só faturamento
   t.vendas++; t.fatNovo=(t.fatNovo||0)+s.fatTotal;
   if(s.trafego){ t.vT++; t.fatNovoT=(t.fatNovoT||0)+s.fatTotal; t.obT+=s.fatOB; if(hasOB(s)) t.nObT++; }
   else         { t.vO++; t.obO+=s.fatOB; if(hasOB(s)) t.nObO++; }
@@ -702,6 +719,7 @@ function buildCriPubMaps(from,to){
   const unC={vendas:0,fat:0,vals:new Set()}, unP={vendas:0,fat:0,vals:new Set()};
   for(const s of fS){
     if(!s.trafego) continue;                        // só vendas de tráfego pago entram em criativo/público
+    if(s.renov && MODE==='sem') continue;           // visão sem recorrência: renovações fora
     const uc=norm(s.utmContent), um=norm(s.utmMedium);
     const c=uc && criL.find(x=>(x.key.length>=5&&uc.includes(norm(x.key))) || (x.name && uc===norm(x.name)));
     if(c){ if(!s.renov) c.vendas++; c.fat+=s.fatTotal; if(hasOB(s)) c.nOB++; }
@@ -788,7 +806,16 @@ function onDateChange(){
 }
 
 // ── renderização ────────────────────────────────────────────────────
+function setMode(m){
+  MODE=m;
+  $('btn-mode-com').classList.toggle('active',m==='com');
+  $('btn-mode-sem').classList.toggle('active',m==='sem');
+  renderAll();
+}
 function renderAll(){
+  $('mode-note').textContent=MODE==='sem'
+    ? 'Visão sem recorrência: faturamento e ROAS só das assinaturas novas (as renovações mensais ficam de fora).'
+    : 'Visão com recorrência: faturamento e ROAS incluem as renovações mensais.';
   const from=$('dateFrom').value, to=$('dateTo').value;
   const days=dayTable(from,to);
   const t=derive(sumDays(days));
@@ -826,9 +853,9 @@ function renderTrafego(days,t,from,to){
   $('info-trafego').innerHTML=`Investimento e métricas de anúncio vêm do <b>Meta Ads</b> (aba "${esc(GERENCIADOR_SHEET)}"). Faturamento e vendas vêm do <b>webhook</b> (aba "${esc(WEBHOOK_SHEET)}"). Tráfego = utm_source <b>${TRAF_LABEL}</b> (ignora maiúsculas, espaços e _); qualquer outra origem é orgânico. 🆕 = assinatura nova (conta como venda, CAC e ticket) · 🔁 = renovação mensal (entra só no faturamento e no ROAS).`;
   $('kpi-trafego').innerHTML=[
     kpi('Investimento (Meta Ads)',fBRL(t.inv),'orange'),
-    kpi('Fat. Tráfego',fBRL(t.fatT),'green'),
-    kpi('Fat. Orgânico',fBRL(t.fatO)),
-    kpi('ROAS Tráfego',fX(t.roasT),roasCls(t.roasT)),
+    kpi(MODE==='sem'?'Fat. Tráfego (sem recorrência)':'Fat. Tráfego',fBRL(t.fatT),'green'),
+    kpi(MODE==='sem'?'Fat. Orgânico (sem recorrência)':'Fat. Orgânico',fBRL(t.fatO)),
+    kpi(MODE==='sem'?'ROAS Tráfego (sem recorrência)':'ROAS Tráfego',(t.inv>0&&!t.roasT?'0,00x':fX(t.roasT)),roasCls(t.roasT)),
     kpi('Assinaturas Tráfego',String(t.vT||'—'),'','assinaturas novas'),
     kpi('Assinaturas Orgânico',String(t.vO||'—'),'','assinaturas novas'),
     kpi('Renovações',String(t.nRen||'—'),'','cobranças mensais seguintes'),
@@ -855,7 +882,7 @@ function renderTrafego(days,t,from,to){
     `<div class="taxa-item"><span>Compras no pixel Meta (referência)</span><span class="taxa-val">${fInt(t.pur)}</span></div>`
   ].join('');
 
-  const fs=SALES.filter(s=>inRange(s.data,from,to));
+  const fs=SALES.filter(s=>inRange(s.data,from,to)&&!(MODE==='sem'&&s.renov));
   $('painel-vendas').innerHTML=fs.length
     ? `<div class="sales-scroll">${fs.slice(0,80).map(saleCard).join('')}</div>${fs.length>80?`<div class="sale-meta" style="margin-top:6px">Mostrando as 80 vendas mais recentes de ${fs.length}.</div>`:''}`
     : `<div class="empty">Nenhuma venda registrada no período.</div>`;
@@ -890,7 +917,7 @@ function renderDiag(){
 
 function renderVisao(days,t){
   $('kpi-visao').innerHTML=[
-    kpi('Investimento',fBRL(t.inv),'orange'), kpi('Fat. Total',fBRL(t.fat),'green'), kpi('ROAS Total',fX(t.roas),roasCls(t.roas)),
+    kpi('Investimento',fBRL(t.inv),'orange'), kpi(MODE==='sem'?'Fat. Total (sem recorrência)':'Fat. Total',fBRL(t.fat),'green'), kpi(MODE==='sem'?'ROAS Total (sem recorrência)':'ROAS Total',fX(t.roas),roasCls(t.roas)),
     kpi('Assinaturas Novas',String(t.vendas||'—')), kpi('Tráfego',String(t.vT||'—')), kpi('Orgânicas',String(t.vO||'—')),
     kpi('Renovações',String(t.nRen||'—')), kpi('Fat. Renovações',fBRL(t.fatRen)),
     kpi('Ticket Médio',fBRL(t.ticket)), kpi('CAC Total',fBRL(t.cac))
