@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mariane - Dashboard Captação</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+:root {
+  --bg-primary: #0d0d0d;
+  --bg-secondary: #1a1a1a;
+  --bg-card: #1e1e1e;
+  --bg-card-hover: #252525;
+  --orange: #ff6b00;
+  --orange-light: #ff8533;
+  --green: #00d68f;
+  --red: #ff3d71;
+  --yellow: #ffaa00;
+  --blue: #3366ff;
+  --text-primary: #ffffff;
+  --text-secondary: #a0a0a0;
+  --text-muted: #666666;
+  --border: #2a2a2a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+a { color: var(--orange-light); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ---------- LOADING ---------- */
+#loading-screen {
+  position: fixed; inset: 0; background: var(--bg-primary);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 9999; gap: 18px;
+}
+#loading-screen .logo-main { font-size: 32px; font-weight: 900; letter-spacing: 2px; color: var(--text-primary); }
+#loading-screen .logo-bar { width: 80px; height: 4px; background: linear-gradient(90deg, var(--orange), var(--orange-light)); border-radius: 2px; }
+#loading-screen .logo-sub { font-size: 12px; color: var(--text-secondary); letter-spacing: 3px; text-transform: uppercase; }
+.spinner {
+  width: 34px; height: 34px; border: 3px solid var(--border); border-top-color: var(--orange);
+  border-radius: 50%; animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#loading-status { color: var(--text-muted); font-size: 12px; }
+
+#error-screen {
+  position: fixed; inset: 0; background: var(--bg-primary); display: none;
+  align-items: center; justify-content: center; z-index: 9999; padding: 20px;
+}
+#error-screen .box {
+  max-width: 560px; background: var(--bg-card); border: 1px solid var(--red); border-radius: 12px;
+  padding: 28px; text-align: center;
+}
+#error-screen h2 { color: var(--red); margin-bottom: 10px; }
+#error-screen p { color: var(--text-secondary); margin-bottom: 8px; }
+#error-screen code { background: var(--bg-secondary); padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+#error-screen button { margin-top: 14px; }
+
+/* ---------- LAYOUT ---------- */
+#app { display: none; max-width: 1480px; margin: 0 auto; padding: 0 20px 40px; }
+
+header {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+  padding: 22px 0; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+}
+.header-left { display: flex; align-items: center; gap: 18px; }
+.header-logo { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.logo-main { font-size: 20px; font-weight: 900; letter-spacing: 1.5px; }
+.logo-bar { width: 42px; height: 3px; background: linear-gradient(90deg, var(--orange), var(--orange-light)); border-radius: 2px; }
+.logo-sub { font-size: 9px; color: var(--text-muted); letter-spacing: 1.5px; text-transform: uppercase; }
+.header-divider { width: 1px; height: 36px; background: var(--border); }
+.header-info h1 { font-size: 17px; font-weight: 700; }
+.header-info p { font-size: 12px; color: var(--text-secondary); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+.live-badge {
+  display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-weight: 600; font-size: 11px;
+  background: rgba(0,214,143,0.12); padding: 2px 8px; border-radius: 20px;
+}
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 1.4s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+
+.header-right { display: flex; align-items: center; gap: 14px; }
+#last-update { font-size: 11px; color: var(--text-muted); text-align: right; }
+.btn {
+  background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary);
+  padding: 9px 16px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: all .15s;
+}
+.btn:hover { border-color: var(--orange); color: var(--orange-light); }
+
+/* filter bar */
+.filter-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 16px; margin-bottom: 18px;
+}
+.filter-bar label { font-size: 11px; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+.filter-bar input[type=date] {
+  background: var(--bg-secondary); border: 1px solid var(--border); color: var(--text-primary);
+  padding: 7px 10px; border-radius: 6px; font-size: 12px; font-family: inherit;
+}
+.filter-bar .btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+.filter-bar .btn.primary:hover { background: var(--orange-light); }
+#filter-info { font-size: 11px; color: var(--text-muted); margin-left: auto; }
+
+/* tabs */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; flex-wrap: wrap; }
+.tab {
+  padding: 11px 16px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px;
+  color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; transition: all .15s;
+}
+.tab:hover { color: var(--text-primary); }
+.tab.active { color: var(--orange); border-bottom-color: var(--orange); }
+.tab-content { display: none; }
+.tab-content.active { display: block; animation: fadein .2s; }
+@keyframes fadein { from{opacity:0;} to{opacity:1;} }
+
+/* section title */
+.section-title {
+  font-size: 15px; font-weight: 700; color: var(--orange); margin: 26px 0 14px;
+  padding-left: 10px; border-left: 4px solid var(--orange);
+}
+.section-title:first-child { margin-top: 0; }
+
+/* KPI grid */
+.kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.kpi-card {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+  transition: all .15s;
+}
+.kpi-card:hover { border-color: var(--orange); background: var(--bg-card-hover); }
+.kpi-card .label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 700; margin-bottom: 8px; }
+.kpi-card .value { font-size: 24px; font-weight: 800; }
+.kpi-card .sub { font-size: 11px; color: var(--text-secondary); margin-top: 4px; }
+.kpi-card.accent-green .value { color: var(--green); }
+.kpi-card.accent-orange .value { color: var(--orange-light); }
+
+/* funnel layout */
+.funnel-layout { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; }
+.funnel-left { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+.funnel-bar-row { margin-bottom: 16px; }
+.funnel-bar-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; color: var(--text-secondary); }
+.funnel-bar-label b { color: var(--text-primary); font-size: 15px; }
+.funnel-bar-track { background: var(--bg-secondary); border-radius: 6px; height: 30px; overflow: hidden; }
+.funnel-bar-fill {
+  height: 100%; border-radius: 6px; transition: filter .15s, transform .15s; display: flex; align-items: center;
+}
+.funnel-bar-fill:hover { filter: brightness(1.15); transform: scaleX(1.01); }
+.funnel-arrow { text-align: center; font-size: 11px; color: var(--yellow); margin: 2px 0; font-weight: 700; }
+
+.funnel-right { display: flex; flex-direction: column; gap: 10px; }
+.step-card {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.step-card .name { font-size: 12px; color: var(--text-secondary); }
+.step-card .val { font-size: 16px; font-weight: 800; color: var(--orange-light); }
+.cost-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.cost-chip { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+.cost-chip .l { font-size: 9px; color: var(--text-muted); text-transform: uppercase; }
+.cost-chip .v { font-size: 15px; font-weight: 800; margin-top: 3px; }
+.highlight-box {
+  background: rgba(255,61,113,0.1); border: 1px solid rgba(255,61,113,0.35); border-radius: 10px;
+  padding: 12px 14px; font-size: 12px; color: var(--text-secondary);
+}
+.highlight-box b { color: var(--red); }
+.badge-worst { background: rgba(255,61,113,0.15); color: var(--red); font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 20px; margin-left: 6px; }
+
+/* charts */
+.charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+.chart-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+.chart-card h3 { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 14px; }
+.chart-card canvas { max-height: 280px; }
+
+/* tables */
+.table-wrap { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 760px; }
+th { background: rgba(255,107,0,0.1); color: var(--text-secondary); font-size: 10.5px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .5px; padding: 10px 10px; text-align: left; white-space: nowrap; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--orange-light); }
+th .arrow { font-size: 9px; margin-left: 3px; opacity: .5; }
+th.asc .arrow { opacity: 1; color: var(--green); }
+th.desc .arrow { opacity: 1; color: var(--red); }
+td { padding: 9px 10px; border-top: 1px solid var(--border); white-space: nowrap; }
+tbody tr:hover { background: var(--bg-card-hover); }
+tbody tr:last-child td { border-bottom: none; }
+
+.badge { border-radius: 20px; font-size: 10px; font-weight: 700; padding: 3px 10px; display: inline-block; }
+.badge-green { background: rgba(0,214,143,0.15); color: var(--green); }
+.badge-yellow { background: rgba(255,170,0,0.15); color: var(--yellow); }
+.badge-red { background: rgba(255,61,113,0.15); color: var(--red); }
+.badge-orange { background: rgba(255,107,0,0.15); color: var(--orange-light); }
+
+.status-dot-badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 20px; font-size: 10px; font-weight: 700; padding: 3px 9px; }
+.status-dot-badge.active { background: rgba(0,214,143,0.12); color: var(--green); }
+.status-dot-badge.inactive { background: rgba(255,255,255,0.06); color: var(--text-muted); }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.active .dot { animation: pulse 1.4s infinite; }
+
+.rate-bar-wrap { width: 70px; height: 8px; background: var(--bg-secondary); border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+.rate-bar-fill { height: 100%; border-radius: 4px; }
+.rate-bar-fill.hook { background: var(--orange); }
+.rate-bar-fill.hold { background: var(--blue); }
+
+.row-dim-50 { opacity: .5; }
+.row-dim-35 { opacity: .35; }
+
+.insights-box { margin-top: 14px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+.insights-box h4 { font-size: 11px; color: var(--orange); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+.insights-box ul { padding-left: 18px; color: var(--text-secondary); font-size: 12.5px; }
+.insights-box li { margin-bottom: 6px; }
+.insights-box b { color: var(--text-primary); }
+
+/* monthly cards */
+.month-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.month-card { border-radius: 12px; padding: 16px; border: 1px solid var(--border); }
+.month-card h4 { font-size: 13px; margin-bottom: 10px; text-transform: capitalize; }
+.month-card .mrow { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-secondary); padding: 3px 0; }
+.month-card .mrow b { color: var(--text-primary); }
+.month-card.c0 { background: rgba(255,107,0,0.08); border-color: rgba(255,107,0,0.3); }
+.month-card.c1 { background: rgba(51,102,255,0.08); border-color: rgba(51,102,255,0.3); }
+.month-card.c2 { background: rgba(0,214,143,0.08); border-color: rgba(0,214,143,0.3); }
+
+@media (max-width: 900px) {
+  .funnel-layout, .charts-row { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(3,1fr); }
+}
+@media (max-width: 768px) {
+  .kpi-grid { grid-template-columns: repeat(2,1fr); }
+  .kpi-card .value { font-size: 20px; }
+  .tab { padding: 10px 14px; font-size: 11px; }
+  td, th { padding: 8px 8px; font-size: 11px; }
+}
+</style>
+</head>
+<body>
+
+<div id="loading-screen">
+  <div class="logo-main">JAMELLI</div>
+  <div class="logo-bar"></div>
+  <div class="logo-sub">Gestão de Tráfego</div>
+  <div class="spinner"></div>
+  <div id="loading-status">Carregando dados da planilha...</div>
+</div>
+
+<div id="error-screen">
+  <div class="box">
+    <h2>Não foi possível carregar os dados</h2>
+    <p id="error-msg">Erro ao buscar a planilha.</p>
+    <p>Verifique se a planilha está com acesso <b>"Qualquer pessoa com o link pode ver"</b>:</p>
+    <p>Planilha → Compartilhar → Acesso geral → "Qualquer pessoa com o link" → Leitor</p>
+    <button class="btn primary" onclick="location.reload()">Tentar novamente</button>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <div class="header-left">
+      <div class="header-logo">
+        <span class="logo-main">JAMELLI</span>
+        <div class="logo-bar"></div>
+        <span class="logo-sub">Gestão de Tráfego</span>
+      </div>
+      <div class="header-divider"></div>
+      <div class="header-info">
+        <h1>MARIANE — DASHBOARD DE CAPTAÇÃO</h1>
+        <p>Meta Ads | Campanha de Formulário <span class="live-badge"><span class="live-dot"></span> Dados ao vivo</span></p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div id="last-update">Última atualização:<br><b id="last-update-time">-</b></div>
+      <button class="btn" id="refresh-btn" onclick="refreshData()">↻ Atualizar dados</button>
+    </div>
+  </header>
+
+  <div class="filter-bar">
+    <label>Período</label>
+    <input type="date" id="date-start">
+    <span style="color:var(--text-muted)">até</span>
+    <input type="date" id="date-end">
+    <button class="btn primary" onclick="applyFilter()">Filtrar</button>
+    <button class="btn" onclick="clearFilter()">Limpar</button>
+    <span id="filter-info"></span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="0">Visão Geral</div>
+    <div class="tab" data-tab="1">Criativos</div>
+    <div class="tab" data-tab="2">Públicos</div>
+    <div class="tab" data-tab="3">Análise Semanal</div>
+    <div class="tab" data-tab="4">Comparativo Mensal</div>
+  </div>
+
+  <!-- ABA 1: VISAO GERAL -->
+  <div class="tab-content active" id="tab-0">
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <div class="section-title">Funil de Conversão</div>
+    <div class="funnel-layout">
+      <div class="funnel-left" id="funnel-bars"></div>
+      <div class="funnel-right" id="funnel-steps"></div>
+    </div>
+    <div class="highlight-box" id="funnel-highlight" style="margin-top:14px;"></div>
+
+    <div class="charts-row">
+      <div class="chart-card"><h3>Evolução Diária do CPL</h3><canvas id="chart-cpl-daily"></canvas></div>
+      <div class="chart-card"><h3>Investimento e Leads por Dia</h3><canvas id="chart-spend-leads"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ABA 2: CRIATIVOS -->
+  <div class="tab-content" id="tab-1">
+    <div class="section-title">Ranking de Criativos (por CPL Qualificado)</div>
+    <div class="table-wrap"><table id="table-criativos"><thead></thead><tbody></tbody></table></div>
+    <div class="chart-card" style="margin-top:16px;">
+      <h3>Retenção de Vídeo (95%) por Criativo</h3>
+      <canvas id="chart-retention" style="max-height:320px;"></canvas>
+    </div>
+    <div class="insights-box" id="insights-criativos"></div>
+  </div>
+
+  <!-- ABA 3: PUBLICOS -->
+  <div class="tab-content" id="tab-2">
+    <div class="section-title">Ranking de Públicos / Conjuntos (por CPL)</div>
+    <div class="table-wrap"><table id="table-publicos"><thead></thead><tbody></tbody></table></div>
+    <div class="insights-box" id="insights-publicos"></div>
+  </div>
+
+  <!-- ABA 4: SEMANAL -->
+  <div class="tab-content" id="tab-3">
+    <div class="section-title">Desempenho Semanal</div>
+    <div class="table-wrap"><table id="table-semanal"><thead></thead><tbody></tbody></table></div>
+    <div class="charts-row">
+      <div class="chart-card"><h3>CPL Semanal x Taxa de Conversão</h3><canvas id="chart-cpl-weekly"></canvas></div>
+      <div class="chart-card"><h3>CPC vs CPL por Semana</h3><canvas id="chart-cpc-cpl-weekly"></canvas></div>
+    </div>
+    <div class="chart-card" style="margin-top:16px;"><h3>CPL Qualificado por Período</h3><canvas id="chart-cpl-qual-weekly" style="max-height:260px;"></canvas></div>
+    <div class="insights-box" id="insights-semanal"></div>
+  </div>
+
+  <!-- ABA 5: MENSAL -->
+  <div class="tab-content" id="tab-4">
+    <div class="section-title">Comparativo Mensal</div>
+    <div class="month-cards" id="month-cards"></div>
+    <div class="table-wrap"><table id="table-mensal"><thead></thead><tbody></tbody></table></div>
+    <div class="charts-row">
+      <div class="chart-card"><h3>Investimento Mensal</h3><canvas id="chart-invest-monthly"></canvas></div>
+      <div class="chart-card"><h3>CPL e Leads por Mês</h3><canvas id="chart-cpl-leads-monthly"></canvas></div>
+    </div>
+    <div class="insights-box" id="insights-mensal"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+/* ============================================================
+   CONFIG
+============================================================ */
+const CONFIG = {
+  sheetId: '1sU6w7dhLIdOafn45_3GPhWopsCD2moKbbQCf3tlARJo',
+  capSheet: 'Formulário Condicional',   // aba com metricas do gerenciador Meta Ads
+  formsSheet: 'Formulario simples',     // aba com respostas do formulario condicional
+  clientName: 'Mariane',
+};
+
+/* ============================================================
+   STATE
+============================================================ */
+let CAP_RAW = [];     // registros normalizados do gerenciador
+let FORMS_RAW = [];   // registros normalizados dos leads/forms
+let CAP_FILTERED = [];
+let FORMS_FILTERED = [];
+let LAST_DATA_DATE = null;
+let CHARTS = {};
+let SORT_STATE = {};
+
+/* ============================================================
+   HELPERS GENERICOS
+============================================================ */
+function findCol(headers, keywords) {
+  const lower = headers.map(h => (h || '').toLowerCase());
+  for (const kw of keywords) {
+    const idx = lower.findIndex(h => h.includes(kw.toLowerCase()));
+    if (idx !== -1) return headers[idx];
+  }
+  return null;
+}
+
+function parseMoney(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  let s = String(v).trim().replace(/R\$\s?/g, '');
+  if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (s.includes(',')) s = s.replace(',', '.');
+  const n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+function parseNum(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  let s = String(v).trim().replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+function parseDateISO(v) {
+  // "2026-12-07"
+  if (!v) return null;
+  const s = String(v).trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3]);
+  return null;
+}
+function parseDateBR(v) {
+  // "20/09/2026 11:08" ou "20/09/2026"
+  if (!v) return null;
+  const s = String(v).trim();
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return new Date(+m[3], +m[2]-1, +m[1]);
+  return null;
+}
+function fmtDateISO(d) {
+  if (!d) return '';
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function fmtDateBR(d) {
+  if (!d) return '-';
+  const dd = String(d.getDate()).padStart(2,'0'), mm = String(d.getMonth()+1).padStart(2,'0');
+  return `${dd}/${mm}/${d.getFullYear()}`;
+}
+function fmtMoney(n) {
+  if (n === null || n === undefined || isNaN(n)) return '-';
+  return 'R$ ' + n.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function fmtNum(n) {
+  if (n === null || n === undefined || isNaN(n)) return '-';
+  return Math.round(n).toLocaleString('pt-BR');
+}
+function fmtPct(n) {
+  if (n === null || n === undefined || isNaN(n)) return '-';
+  return n.toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1}) + '%';
+}
+function safeDiv(a, b) { return b > 0 ? a / b : null; }
+function normWord(v) {
+  if (!v) return '';
+  return String(v).trim().replace(/_+$/,'').replace(/_/g,' ').toLowerCase();
+}
+function capitalizeWord(v) {
+  const s = normWord(v);
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '-';
+}
+
+/* ============================================================
+   FETCH
+============================================================ */
+async function fetchSheetRows(sheetName) {
+  const url = `https://docs.google.com/spreadsheets/d/${CONFIG.sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} ao buscar aba "${sheetName}"`);
+  const text = await resp.text();
+  const parsed = Papa.parse(text, { header: true, skipEmptyLines: true });
+  return parsed.data;
+}
+
+function normalizeCap(rows) {
+  if (!rows.length) return [];
+  const headers = Object.keys(rows[0]);
+  const col = {
+    date: findCol(headers, ['date']),
+    campaign: findCol(headers, ['campaign name', 'campaign']),
+    adset: findCol(headers, ['adset name', 'conjunto']),
+    adName: findCol(headers, ['ad name']),
+    permalink: findCol(headers, ['permalink', 'instagram']),
+    spend: findCol(headers, ['spend', 'cost', 'amount spent']),
+    impressions: findCol(headers, ['impressions']),
+    reach: findCol(headers, ['reach']),
+    clicks: findCol(headers, ['link click', 'clicks']),
+    lpv: findCol(headers, ['landing page view']),
+    leads: findCol(headers, ['leads']),
+    video95: findCol(headers, ['95 percent', 'video 95']),
+    video3s: findCol(headers, ['3s video', '3 second']),
+    campaignStatus: findCol(headers, ['campaign status']),
+    adStatus: findCol(headers, ['ad status']),
+    adsetStatus: findCol(headers, ['adset status']),
+  };
+  return rows.filter(r => r[col.date]).map(r => ({
+    date: parseDateISO(r[col.date]),
+    campaign: col.campaign ? r[col.campaign] : '-',
+    adset: col.adset ? r[col.adset] : '-',
+    adName: col.adName ? r[col.adName] : '-',
+    permalink: col.permalink ? r[col.permalink] : '',
+    spend: parseMoney(col.spend ? r[col.spend] : 0),
+    impressions: parseNum(col.impressions ? r[col.impressions] : 0),
+    reach: parseNum(col.reach ? r[col.reach] : 0),
+    clicks: parseNum(col.clicks ? r[col.clicks] : 0),
+    lpv: parseNum(col.lpv ? r[col.lpv] : 0),
+    leads: parseNum(col.leads ? r[col.leads] : 0),
+    video95: parseNum(col.video95 ? r[col.video95] : 0),
+    video3s: col.video3s ? parseNum(r[col.video3s]) : null,
+    campaignStatus: col.campaignStatus ? r[col.campaignStatus] : '',
+    adStatus: col.adStatus ? r[col.adStatus] : '',
+    adsetStatus: col.adsetStatus ? r[col.adsetStatus] : '',
+  })).filter(r => r.date);
+}
+
+function normalizeForms(rows) {
+  if (!rows.length) return [];
+  const headers = Object.keys(rows[0]);
+  const col = {
+    dateHora: findCol(headers, ['data/hora', 'data']),
+    nome: findCol(headers, ['nome']),
+    whatsapp: findCol(headers, ['whatsapp']),
+    email: findCol(headers, ['e-mail', 'email']),
+    funcionarios: findCol(headers, ['funcionári', 'funcionarios']),
+    cargo: findCol(headers, ['cargo']),
+    pgr: findCol(headers, ['pgr']),
+    risco: findCol(headers, ['risco']),
+    prazo: findCol(headers, ['prazo']),
+    campanha: findCol(headers, ['campanha']),
+    conjunto: findCol(headers, ['conjunto']),
+    criativo: findCol(headers, ['criativo']) && findCol(headers, ['criativo']) !== findCol(headers,['link do criativo']) ? findCol(headers, ['criativo']) : findCol(headers,['criativo']),
+    link: findCol(headers, ['link do criativo', 'link']),
+  };
+  // garantir que "criativo" nao pegue a coluna "link do criativo"
+  const criativoCol = headers.find(h => h.toLowerCase().trim() === 'criativo') || findCol(headers, ['criativo']);
+  return rows.filter(r => r[col.dateHora]).map(r => ({
+    dateHora: parseDateBR(r[col.dateHora]),
+    nome: col.nome ? r[col.nome] : '',
+    whatsapp: col.whatsapp ? r[col.whatsapp] : '',
+    email: col.email ? r[col.email] : '',
+    funcionarios: col.funcionarios ? r[col.funcionarios] : '',
+    cargo: col.cargo ? r[col.cargo] : '',
+    pgr: col.pgr ? r[col.pgr] : '',
+    risco: col.risco ? r[col.risco] : '',
+    prazo: col.prazo ? r[col.prazo] : '',
+    campanha: col.campanha ? r[col.campanha] : '',
+    conjunto: col.conjunto ? r[col.conjunto] : '',
+    criativo: criativoCol ? r[criativoCol] : '',
+    link: col.link ? r[col.link] : '',
+  }));
+}
+
+// Qualificacao: nao ha campo de faturamento neste formulario condicional.
+// Lead qualificado = tem necessidade real (nao esta com PGR/GRO em dia, OU ja mapeou risco psicossocial)
+// E tem urgencia para resolver (prazo diferente de "ainda pesquisando").
+function isQualified(f) {
+  const pgr = normWord(f.pgr);
+  const risco = normWord(f.risco);
+  const prazo = normWord(f.prazo);
+  const necessidade = (pgr !== 'sim') || (risco === 'sim');
+  const urgente = prazo !== 'ainda pesquisando' && prazo !== '';
+  return necessidade && urgente;
+}
+
+/* ============================================================
+   BOOTSTRAP
+============================================================ */
+async function loadAll() {
+  document.getElementById('loading-status').textContent = 'Buscando aba de captação...';
+  const capRows = await fetchSheetRows(CONFIG.capSheet);
+  CAP_RAW = normalizeCap(capRows);
+
+  document.getElementById('loading-status').textContent = 'Buscando aba de formulário...';
+  const formsRows = await fetchSheetRows(CONFIG.formsSheet);
+  FORMS_RAW = normalizeForms(formsRows);
+
+  if (!CAP_RAW.length) throw new Error('Nenhum dado encontrado na aba de captação.');
+
+  CAP_RAW.sort((a,b) => a.date - b.date);
+  LAST_DATA_DATE = CAP_RAW[CAP_RAW.length - 1].date;
+
+  const minDate = CAP_RAW[0].date, maxDate = LAST_DATA_DATE;
+  document.getElementById('date-start').value = fmtDateISO(minDate);
+  document.getElementById('date-end').value = fmtDateISO(maxDate);
+  document.getElementById('date-start').min = fmtDateISO(minDate);
+  document.getElementById('date-end').max = fmtDateISO(maxDate);
+
+  applyFilter(true);
+
+  document.getElementById('last-update-time').textContent = new Date().toLocaleString('pt-BR');
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+}
+
+async function refreshData() {
+  const btn = document.getElementById('refresh-btn');
+  btn.textContent = '↻ Atualizando...'; btn.disabled = true;
+  try {
+    const capRows = await fetchSheetRows(CONFIG.capSheet);
+    CAP_RAW = normalizeCap(capRows).sort((a,b)=>a.date-b.date);
+    const formsRows = await fetchSheetRows(CONFIG.formsSheet);
+    FORMS_RAW = normalizeForms(formsRows);
+    LAST_DATA_DATE = CAP_RAW[CAP_RAW.length - 1].date;
+    applyFilter(true);
+    document.getElementById('last-update-time').textContent = new Date().toLocaleString('pt-BR');
+  } catch(e) {
+    alert('Erro ao atualizar: ' + e.message);
+  }
+  btn.textContent = '↻ Atualizar dados'; btn.disabled = false;
+}
+
+function applyFilter(silent) {
+  const startV = document.getElementById('date-start').value;
+  const endV = document.getElementById('date-end').value;
+  const start = startV ? new Date(startV + 'T00:00:00') : null;
+  const end = endV ? new Date(endV + 'T23:59:59') : null;
+
+  CAP_FILTERED = CAP_RAW.filter(r => (!start || r.date >= start) && (!end || r.date <= end));
+  FORMS_FILTERED = FORMS_RAW.filter(r => r.dateHora && (!start || r.dateHora >= start) && (!end || r.dateHora <= end));
+
+  const days = (start && end) ? Math.round((end-start)/86400000)+1 : CAP_FILTERED.length;
+  document.getElementById('filter-info').textContent = `${CAP_FILTERED.length} registros · ${days} dia(s) no período`;
+
+  renderAll();
+}
+function clearFilter() {
+  if (!CAP_RAW.length) return;
+  document.getElementById('date-start').value = fmtDateISO(CAP_RAW[0].date);
+  document.getElementById('date-end').value = fmtDateISO(CAP_RAW[CAP_RAW.length-1].date);
+  applyFilter();
+}
+
+/* ============================================================
+   AGREGACOES
+============================================================ */
+function aggregateTotals(rows) {
+  const t = { spend:0, impressions:0, reach:0, clicks:0, lpv:0, leads:0, video95:0 };
+  rows.forEach(r => { t.spend+=r.spend; t.impressions+=r.impressions; t.reach+=r.reach; t.clicks+=r.clicks; t.lpv+=r.lpv; t.leads+=r.leads; t.video95+=r.video95; });
+  return t;
+}
+function buildQualMap(forms) {
+  const map = {};
+  forms.forEach(f => {
+    if (!f.criativo) return;
+    const key = String(f.criativo).trim().toLowerCase();
+    if (!map[key]) map[key] = 0;
+    if (isQualified(f)) map[key]++;
+  });
+  return map;
+}
+function qualFor(qualMap, adName) {
+  if (!adName) return 0;
+  return qualMap[String(adName).trim().toLowerCase()] || 0;
+}
+
+function groupBy(rows, keyFn) {
+  const m = new Map();
+  rows.forEach(r => {
+    const k = keyFn(r);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(r);
+  });
+  return m;
+}
+
+function statusCreative(cpc, cpl, cplQual, hasQual, leads) {
+  if (hasQual && cplQual !== null && cplQual <= 80) return {label:'ESCALAR', cls:'badge-green'};
+  if (hasQual && cplQual !== null && cplQual <= 110) return {label:'TESTAR', cls:'badge-yellow'};
+  if (hasQual && (cplQual === null || cplQual > 110)) return {label:'MONITORAR', cls:'badge-orange'};
+  if (!hasQual && leads >= 3 && cpl !== null && cpl <= 25) return {label:'MONITORAR', cls:'badge-orange'};
+  return {label:'PAUSAR', cls:'badge-red'};
+}
+function statusPublico(cpl) {
+  if (cpl === null) return {label:'SEM DADOS', cls:'badge-red'};
+  if (cpl <= 20) return {label:'ESCALAR', cls:'badge-green'};
+  if (cpl <= 30) return {label:'TESTAR', cls:'badge-yellow'};
+  if (cpl <= 40) return {label:'MONITORAR', cls:'badge-orange'};
+  return {label:'PAUSAR', cls:'badge-red'};
+}
+
+/* ============================================================
+   RENDER MASTER
+============================================================ */
+function renderAll() {
+  renderKPIs();
+  renderFunnel();
+  renderDailyCharts();
+  renderCriativos();
+  renderPublicos();
+  renderSemanal();
+  renderMensal();
+}
+
+/* ---------- ABA 1 ---------- */
+function renderKPIs() {
+  const t = aggregateTotals(CAP_FILTERED);
+  const qualMap = buildQualMap(FORMS_FILTERED);
+  const totalQual = Object.values(qualMap).reduce((a,b)=>a+b, 0);
+  const taxaQual = safeDiv(totalQual*100, t.leads);
+  const cpl = safeDiv(t.spend, t.leads);
+  const cplQual = safeDiv(t.spend, totalQual);
+  const ctr = safeDiv(t.clicks*100, t.impressions);
+  const cpc = safeDiv(t.spend, t.clicks);
+  const cpm = safeDiv(t.spend*1000, t.impressions);
+
+  const kpis = [
+    {l:'Investimento Total', v: fmtMoney(t.spend)},
+    {l:'Total de Leads', v: fmtNum(t.leads)},
+    {l:'Leads Qualificados', v: fmtNum(totalQual), accent:'green'},
+    {l:'Taxa de Qualificação', v: fmtPct(taxaQual)},
+    {l:'CPL Médio', v: fmtMoney(cpl)},
+    {l:'CPL Qualificado', v: fmtMoney(cplQual), accent:'orange'},
+    {l:'Total de Cliques', v: fmtNum(t.clicks)},
+    {l:'CTR Médio', v: fmtPct(ctr)},
+    {l:'CPC Médio', v: fmtMoney(cpc)},
+    {l:'CPM Médio', v: fmtMoney(cpm)},
+  ];
+  document.getElementById('kpi-grid').innerHTML = kpis.map(k => `
+    <div class="kpi-card ${k.accent ? 'accent-'+k.accent : ''}">
+      <div class="label">${k.l}</div>
+      <div class="value">${k.v}</div>
+    </div>`).join('');
+}
+
+function renderFunnel() {
+  const t = aggregateTotals(CAP_FILTERED);
+  const qualMap = buildQualMap(FORMS_FILTERED);
+  const totalQual = Object.values(qualMap).reduce((a,b)=>a+b,0);
+
+  const steps = [
+    {label:'Impressões', val:t.impressions, color:'linear-gradient(90deg,#ff8533,#ff6b00)'},
+    {label:'Cliques', val:t.clicks, color:'linear-gradient(90deg,#ff6b00,#e65c00)'},
+    {label:'Leads', val:t.leads, color:'linear-gradient(90deg,#e65c00,#b34700)'},
+    {label:'Qualificados', val:totalQual, color:'linear-gradient(90deg,#00d68f,#00a876)'},
+  ];
+  const max = steps[0].val || 1;
+  let barsHtml = '';
+  steps.forEach((s, i) => {
+    const widthPct = Math.max(4, (s.val/max*100));
+    barsHtml += `<div class="funnel-bar-row">
+      <div class="funnel-bar-label"><span>${s.label}</span><b>${fmtNum(s.val)}</b></div>
+      <div class="funnel-bar-track"><div class="funnel-bar-fill" style="width:${widthPct}%;background:${s.color}"></div></div>
+    </div>`;
+    if (i < steps.length-1) {
+      const rate = safeDiv(steps[i+1].val*100, s.val);
+      barsHtml += `<div class="funnel-arrow">↓ ${fmtPct(rate)}</div>`;
+    }
+  });
+  document.getElementById('funnel-bars').innerHTML = barsHtml;
+
+  const ctr = safeDiv(t.clicks*100, t.impressions);
+  const convRate = safeDiv(t.leads*100, t.clicks);
+  const qualRate = safeDiv(totalQual*100, t.leads);
+  const cpc = safeDiv(t.spend, t.clicks);
+  const cpl = safeDiv(t.spend, t.leads);
+  const cplQual = safeDiv(t.spend, totalQual);
+
+  const dropoffs = [
+    {name:'Impressões → Cliques (CTR)', val: ctr},
+    {name:'Cliques → Leads (Conv.)', val: convRate},
+    {name:'Leads → Qualificados', val: qualRate},
+  ];
+  const worst = dropoffs.reduce((a,b) => (a.val===null||(b.val!==null&&b.val<a.val)) ? b : a);
+
+  document.getElementById('funnel-steps').innerHTML = `
+    <div class="step-card"><span class="name">Impressões → Cliques (CTR)</span><span class="val">${fmtPct(ctr)}</span></div>
+    <div class="step-card"><span class="name">Cliques → Leads (Conv.)</span><span class="val">${fmtPct(convRate)}</span></div>
+    <div class="step-card"><span class="name">Leads → Qualificados</span><span class="val">${fmtPct(qualRate)}</span></div>
+    <div class="cost-row">
+      <div class="cost-chip"><div class="l">CPC</div><div class="v">${fmtMoney(cpc)}</div></div>
+      <div class="cost-chip"><div class="l">CPL</div><div class="v">${fmtMoney(cpl)}</div></div>
+      <div class="cost-chip"><div class="l">CPL Qual.</div><div class="v">${fmtMoney(cplQual)}</div></div>
+    </div>`;
+
+  document.getElementById('funnel-highlight').innerHTML =
+    `<b>Maior perda do funil:</b> ${worst.name} <span class="badge-worst">${fmtPct(worst.val)}</span> — é a etapa com menor taxa de conversão no período selecionado.`;
+}
+
+function renderDailyCharts() {
+  const byDate = groupBy(CAP_FILTERED, r => fmtDateISO(r.date));
+  const dates = [...byDate.keys()].sort();
+  const qualMap = buildQualMap(FORMS_FILTERED);
+
+  const cplSeries = dates.map(d => {
+    const rows = byDate.get(d);
+    const t = aggregateTotals(rows);
+    return safeDiv(t.spend, t.leads);
+  });
+  const avgCpl = (() => {
+    const vals = cplSeries.filter(v => v !== null);
+    return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+  })();
+  const pointColors = cplSeries.map(v => v===null ? '#666' : v<=20 ? '#00d68f' : v<=30 ? '#ffaa00' : '#ff3d71');
+
+  destroyChart('chart-cpl-daily');
+  CHARTS['chart-cpl-daily'] = new Chart(document.getElementById('chart-cpl-daily'), {
+    type: 'line',
+    data: { labels: dates.map(d=>d.slice(8,10)+'/'+d.slice(5,7)), datasets: [
+      { label:'CPL', data: cplSeries, borderColor:'#ff6b00', backgroundColor:'rgba(255,107,0,0.08)', pointBackgroundColor: pointColors, pointRadius:5, tension:0.3, fill:true },
+      { label:'Média', data: dates.map(()=>avgCpl), borderColor:'#666', borderDash:[5,5], pointRadius:0 },
+    ]},
+    options: chartOpts('R$')
+  });
+
+  destroyChart('chart-spend-leads');
+  CHARTS['chart-spend-leads'] = new Chart(document.getElementById('chart-spend-leads'), {
+    type:'bar',
+    data: { labels: dates.map(d=>d.slice(8,10)+'/'+d.slice(5,7)), datasets:[
+      { type:'bar', label:'Investimento', data: dates.map(d=>aggregateTotals(byDate.get(d)).spend), backgroundColor:'rgba(255,107,0,0.65)', yAxisID:'y' },
+      { type:'line', label:'Leads', data: dates.map(d=>aggregateTotals(byDate.get(d)).leads), borderColor:'#00d68f', backgroundColor:'#00d68f', yAxisID:'y1', tension:0.3 },
+    ]},
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      scales: {
+        x: { grid:{color:'rgba(255,255,255,0.05)'}, ticks:{color:'#a0a0a0'} },
+        y: { position:'left', grid:{color:'rgba(255,255,255,0.05)'}, ticks:{color:'#a0a0a0'} },
+        y1:{ position:'right', grid:{display:false}, ticks:{color:'#00d68f'} },
+      },
+      plugins:{ legend:{labels:{color:'#a0a0a0'}} }
+    }
+  });
+}
+
+function chartOpts(prefix) {
+  return {
+    responsive:true, maintainAspectRatio:false,
+    scales: {
+      x:{ grid:{color:'rgba(255,255,255,0.05)'}, ticks:{color:'#a0a0a0'} },
+      y:{ grid:{color:'rgba(255,255,255,0.05)'}, ticks:{color:'#a0a0a0', callback:v=>prefix+' '+v} },
+    },
+    plugins:{ legend:{labels:{color:'#a0a0a0'}} }
+  };
+}
+function destroyChart(id) { if (CHARTS[id]) { CHARTS[id].destroy(); delete CHARTS[id]; } }
+
+/* ---------- ABA 2: CRIATIVOS ---------- */
+function renderCriativos() {
+  const qualMap = buildQualMap(FORMS_FILTERED);
+  const byAd = groupBy(CAP_FILTERED, r => r.adName);
+  const lastDate = CAP_FILTERED.length ? CAP_FILTERED.reduce((m,r)=>r.date>m?r.date:m, CAP_FILTERED[0].date) : null;
+
+  let rows = [...byAd.entries()].map(([adName, recs]) => {
+    const t = aggregateTotals(recs);
+    const qual = qualFor(qualMap, adName);
+    const cpc = safeDiv(t.spend, t.clicks);
+    const cpl = safeDiv(t.spend, t.leads);
+    const cplQual = qual>0 ? t.spend/qual : null;
+    const ctr = safeDiv(t.clicks*100, t.impressions);
+    const retencao = safeDiv(t.video95*100, t.impressions);
+    const pctQual = safeDiv(qual*100, t.leads);
+    const lastActive = recs.reduce((m,r)=> r.spend>0 && (!m || r.date>m) ? r.date : m, null);
+    const ativo = lastActive && lastDate && fmtDateISO(lastActive)===fmtDateISO(lastDate);
+    const status = statusCreative(cpc, cpl, cplQual, qual>0, t.leads);
+    const link = recs.find(r=>r.permalink)?.permalink || '';
+    return { adName, invest:t.spend, leads:t.leads, qual, pctQual, cpc, cpl, cplQual, ctr, retencao, ativo, status, link };
+  });
+
+  rows.sort((a,b) => {
+    const av = a.cplQual===null ? Infinity : a.cplQual;
+    const bv = b.cplQual===null ? Infinity : b.cplQual;
+    return av - bv;
+  });
+
+  const cols = [
+    {k:'#', t:'text', label:'#'},
+    {k:'ativo', t:'text', label:'Ativo'},
+    {k:'adName', t:'text', label:'Criativo'},
+    {k:'invest', t:'money', label:'Invest.'},
+    {k:'leads', t:'num', label:'Leads'},
+    {k:'qual', t:'num', label:'Qual.'},
+    {k:'pctQual', t:'pct', label:'% Qual.'},
+    {k:'cpc', t:'money', label:'CPC'},
+    {k:'cpl', t:'money', label:'CPL'},
+    {k:'cplQual', t:'money', label:'CPL Qual.'},
+    {k:'ctr', t:'pct', label:'CTR'},
+    {k:'retencao', t:'pct', label:'Retenção 95%'},
+    {k:'status', t:'text', label:'Status'},
+    {k:'link', t:'text', label:'Link'},
+  ];
+  renderSortableTable('table-criativos', cols, rows, (r,i) => {
+    const dim = r.qual===0 ? (r.leads===0 ? 'row-dim-35':'row-dim-50') : '';
+    return `<tr class="${dim}">
+      <td>${i+1}</td>
+      <td><span class="status-dot-badge ${r.ativo?'active':'inactive'}"><span class="dot"></span>${r.ativo?'Ativo':'Inativo'}</span></td>
+      <td>${r.adName}</td>
+      <td>${fmtMoney(r.invest)}</td>
+      <td>${fmtNum(r.leads)}</td>
+      <td>${fmtNum(r.qual)}</td>
+      <td>${fmtPct(r.pctQual)}</td>
+      <td>${fmtMoney(r.cpc)}</td>
+      <td>${fmtMoney(r.cpl)}</td>
+      <td>${r.cplQual!==null?fmtMoney(r.cplQual):'-'}</td>
+      <td>${fmtPct(r.ctr)}</td>
+      <td><span class="rate-bar-wrap"><span class="rate-bar-fill hold" style="width:${Math.min(100,r.retencao||0)}%"></span></span>${fmtPct(r.retencao)}</td>
+      <td><span class="badge ${r.status.cls}">${r.status.label}</span></td>
+      <td>${r.link ? `<a href="${r.link}" target="_blank">Ver anúncio</a>` : '-'}</td>
+    </tr>`;
+  });
+
+  destroyChart('chart-retention');
+  const top = [...rows].sort((a,b)=>(b.retencao||0)-(a.retencao||0)).slice(0,10);
+  CHARTS['chart-retention'] = new Chart(document.getElementById('chart-retention'), {
+    type:'bar',
+    data:{ labels: top.map(r=>r.adName), datasets:[{ label:'Retenção 95%', data: top.map(r=>r.retencao||0), backgroundColor:'#3366ff' }]},
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      scales:{ x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#a0a0a0',callback:v=>v+'%'}}, y:{grid:{display:false},ticks:{color:'#a0a0a0'}} },
+      plugins:{legend:{display:false}} }
+  });
+
+  const top3 = rows.filter(r=>r.leads>0).slice(0,3);
+  document.getElementById('insights-criativos').innerHTML = `
+    <h4>Top criativos</h4>
+    <ul>${top3.length ? top3.map(r => `<li><b>${r.adName}</b>: ${fmtNum(r.qual)} qualificado(s) de ${fmtNum(r.leads)} leads, CPL Qual. ${r.cplQual!==null?fmtMoney(r.cplQual):'sem qualificados no período'}, retenção de vídeo ${fmtPct(r.retencao)}.</li>`).join('') : '<li>Sem leads suficientes no período para gerar ranking.</li>'}
+    </ul>
+    <p style="margin-top:10px;color:var(--text-muted);font-size:11px;">* A planilha não traz a coluna de visualizações de 3s, por isso o painel usa a Retenção de Vídeo (95% assistido / impressões) no lugar de Hook/Hold Rate.</p>`;
+}
+
+/* ---------- ABA 3: PUBLICOS ---------- */
+function renderPublicos() {
+  const byAdset = groupBy(CAP_FILTERED, r => r.adset);
+  let rows = [...byAdset.entries()].map(([adset, recs]) => {
+    const t = aggregateTotals(recs);
+    const cpc = safeDiv(t.spend, t.clicks);
+    const cpl = safeDiv(t.spend, t.leads);
+    const ctr = safeDiv(t.clicks*100, t.impressions);
+    const status = statusPublico(cpl);
+    return { adset, invest:t.spend, clicks:t.clicks, leads:t.leads, cpc, cpl, ctr, status };
+  });
+  rows.sort((a,b) => (a.cpl===null?Infinity:a.cpl) - (b.cpl===null?Infinity:b.cpl));
+
+  const cols = [
+    {k:'#', t:'text', label:'#'},
+    {k:'adset', t:'text', label:'Conjunto/Público'},
+    {k:'invest', t:'money', label:'Investimento'},
+    {k:'clicks', t:'num', label:'Cliques'},
+    {k:'leads', t:'num', label:'Leads'},
+    {k:'cpc', t:'money', label:'CPC'},
+    {k:'cpl', t:'money', label:'CPL'},
+    {k:'ctr', t:'pct', label:'CTR'},
+    {k:'status', t:'text', label:'Status'},
+  ];
+  renderSortableTable('table-publicos', cols, rows, (r,i) => `<tr>
+      <td>${i+1}</td><td>${r.adset}</td><td>${fmtMoney(r.invest)}</td><td>${fmtNum(r.clicks)}</td>
+      <td>${fmtNum(r.leads)}</td><td>${fmtMoney(r.cpc)}</td><td>${r.cpl!==null?fmtMoney(r.cpl):'-'}</td>
+      <td>${fmtPct(r.ctr)}</td><td><span class="badge ${r.status.cls}">${r.status.label}</span></td></tr>`);
+
+  const best = rows[0], worst = rows[rows.length-1];
+  document.getElementById('insights-publicos').innerHTML = `<h4>Destaques</h4><ul>
+    ${best ? `<li><b>Melhor público:</b> ${best.adset} — CPL ${best.cpl!==null?fmtMoney(best.cpl):'-'}, ${fmtNum(best.leads)} leads.</li>` : ''}
+    ${worst && worst!==best ? `<li><b>Pior público:</b> ${worst.adset} — CPL ${worst.cpl!==null?fmtMoney(worst.cpl):'-'}. Considere revisar segmentação ou criativos.</li>` : ''}
+  </ul>`;
+}
+
+/* ---------- ABA 4: SEMANAL ---------- */
+function getWeekKey(date) {
+  const d = new Date(date);
+  const day = (d.getDay()+6)%7; // segunda=0
+  d.setDate(d.getDate()-day);
+  d.setHours(0,0,0,0);
+  return d;
+}
+function renderSemanal() {
+  const byWeek = groupBy(CAP_FILTERED, r => fmtDateISO(getWeekKey(r.date)));
+  const weekKeys = [...byWeek.keys()].sort();
+  const qualMap = buildQualMap(FORMS_FILTERED);
+
+  let prevCpl = null;
+  const rows = weekKeys.map(wk => {
+    const recs = byWeek.get(wk);
+    const t = aggregateTotals(recs);
+    const cpc = safeDiv(t.spend, t.clicks);
+    const cpl = safeDiv(t.spend, t.leads);
+    const cpm = safeDiv(t.spend*1000, t.impressions);
+    const convRate = safeDiv(t.leads*100, t.clicks);
+    const start = new Date(wk+'T00:00:00');
+    const end = new Date(start); end.setDate(end.getDate()+6);
+    let trend = {arrow:'►', color:'var(--text-muted)'};
+    if (prevCpl !== null && cpl !== null) {
+      const diff = (cpl-prevCpl)/prevCpl*100;
+      if (diff <= -10) trend = {arrow:'▲', color:'var(--green)'};
+      else if (diff >= 10) trend = {arrow:'▼', color:'var(--red)'};
+    }
+    prevCpl = cpl !== null ? cpl : prevCpl;
+    return { label:`${fmtDateBR(start)} - ${fmtDateBR(end)}`, invest:t.spend, clicks:t.clicks, leads:t.leads, cpc, cpl, cpm, convRate, trend };
+  });
+
+  const cols = [
+    {k:'label', t:'text', label:'Semana'}, {k:'invest', t:'money', label:'Invest.'},
+    {k:'clicks', t:'num', label:'Cliques'}, {k:'leads', t:'num', label:'Leads'},
+    {k:'cpc', t:'money', label:'CPC'}, {k:'cpm', t:'money', label:'CPM'},
+    {k:'cpl', t:'money', label:'CPL'}, {k:'convRate', t:'pct', label:'Conv. Rate'}, {k:'trend', t:'text', label:'Tendência'},
+  ];
+  renderSortableTable('table-semanal', cols, rows, r => `<tr>
+    <td>${r.label}</td><td>${fmtMoney(r.invest)}</td><td>${fmtNum(r.clicks)}</td><td>${fmtNum(r.leads)}</td>
+    <td>${fmtMoney(r.cpc)}</td><td>${fmtMoney(r.cpm)}</td><td>${r.cpl!==null?fmtMoney(r.cpl):'-'}</td>
+    <td>${fmtPct(r.convRate)}</td><td style="color:${r.trend.color};font-weight:700;">${r.trend.arrow}</td></tr>`);
+
+  destroyChart('chart-cpl-weekly');
+  CHARTS['chart-cpl-weekly'] = new Chart(document.getElementById('chart-cpl-weekly'), {
+    data:{ labels: rows.map(r=>r.label), datasets:[
+      {type:'bar', label:'CPL', data: rows.map(r=>r.cpl), backgroundColor: rows.map(r=>r.cpl===null?'#666':r.cpl<=20?'#00d68f':r.cpl<=30?'#ffaa00':'#ff3d71'), yAxisID:'y'},
+      {type:'line', label:'Conv. Rate', data: rows.map(r=>r.convRate), borderColor:'#3366ff', yAxisID:'y1'},
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{ x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#a0a0a0'}}, y:{position:'left',grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#a0a0a0'}}, y1:{position:'right',grid:{display:false},ticks:{color:'#3366ff'}} },
+      plugins:{legend:{labels:{color:'#a0a0a0'}}} }
+  });
+
+  destroyChart('chart-cpc-cpl-weekly');
+  CHARTS['chart-cpc-cpl-weekly'] = new Chart(document.getElementById('chart-cpc-cpl-weekly'), {
+    type:'bar',
+    data:{ labels: rows.map(r=>r.label), datasets:[
+      {label:'CPC', data: rows.map(r=>r.cpc), backgroundColor:'#3366ff'},
+      {label:'CPL', data: rows.map(r=>r.cpl), backgroundColor:'#ff6b00'},
+    ]},
+    options: chartOpts('R$')
+  });
+
+  const cplQualSeries = weekKeys.map(wk => {
+    const recs = byWeek.get(wk);
+    const t = aggregateTotals(recs);
+    const totalQual = Object.values(buildQualMap(FORMS_FILTERED.filter(f => f.dateHora && fmtDateISO(getWeekKey(f.dateHora))===wk))).reduce((a,b)=>a+b,0);
+    return totalQual>0 ? t.spend/totalQual : null;
+  });
+  destroyChart('chart-cpl-qual-weekly');
+  CHARTS['chart-cpl-qual-weekly'] = new Chart(document.getElementById('chart-cpl-qual-weekly'), {
+    type:'line',
+    data:{ labels: rows.map(r=>r.label), datasets:[
+      {label:'CPL Qualificado', data: cplQualSeries, borderColor:'#00d68f', backgroundColor:'rgba(0,214,143,0.08)', fill:true, tension:0.3,
+       pointBackgroundColor: cplQualSeries.map(v=>v===null?'#666':v<=80?'#00d68f':v<=110?'#ffaa00':'#ff3d71'), pointRadius:5},
+      {label:'CPL (referência)', data: rows.map(r=>r.cpl), borderColor:'#666', borderDash:[5,5], pointRadius:0},
+    ]},
+    options: chartOpts('R$')
+  });
+
+  const validCpl = rows.filter(r=>r.cpl!==null);
+  const best = validCpl.length ? validCpl.reduce((a,b)=>b.cpl<a.cpl?b:a) : null;
+  const worst = validCpl.length ? validCpl.reduce((a,b)=>b.cpl>a.cpl?b:a) : null;
+  document.getElementById('insights-semanal').innerHTML = `<h4>Resumo</h4><ul>
+    ${best ? `<li><b>Melhor semana:</b> ${best.label} — CPL ${fmtMoney(best.cpl)}.</li>` : ''}
+    ${worst && worst!==best ? `<li><b>Pior semana:</b> ${worst.label} — CPL ${fmtMoney(worst.cpl)}.</li>` : ''}
+    <li>Tendência geral de CPC: ${rows.length>1 ? (rows[rows.length-1].cpc > rows[0].cpc ? 'subindo' : 'caindo') : 'dados insuficientes'} no período.</li>
+  </ul>`;
+}
+
+/* ---------- ABA 5: MENSAL ---------- */
+function getMonthKey(date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`; }
+function monthLabel(key) {
+  const [y,m] = key.split('-');
+  const names = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  return `${names[+m-1]}/${y}`;
+}
+function renderMensal() {
+  const byMonth = groupBy(CAP_FILTERED, r => getMonthKey(r.date));
+  const monthKeys = [...byMonth.keys()].sort();
+  const qualByMonth = {};
+  FORMS_FILTERED.forEach(f => {
+    if (!f.dateHora) return;
+    const mk = getMonthKey(f.dateHora);
+    if (!qualByMonth[mk]) qualByMonth[mk] = [];
+    qualByMonth[mk].push(f);
+  });
+
+  const monthData = monthKeys.map(mk => {
+    const recs = byMonth.get(mk);
+    const t = aggregateTotals(recs);
+    const qualRows = qualByMonth[mk] || [];
+    const totalQual = qualRows.filter(isQualified).length;
+    const activeDays = new Set(recs.filter(r=>r.spend>0).map(r=>fmtDateISO(r.date))).size;
+    const cpl = safeDiv(t.spend, t.leads);
+    const cpc = safeDiv(t.spend, t.clicks);
+    const cpm = safeDiv(t.spend*1000, t.impressions);
+    const ctr = safeDiv(t.clicks*100, t.impressions);
+    return { mk, label: monthLabel(mk), activeDays, spend:t.spend, leads:t.leads, qual:totalQual, cpl, cpc, cpm, ctr, clicks:t.clicks };
+  });
+
+  document.getElementById('month-cards').innerHTML = monthData.map((m,i) => `
+    <div class="month-card c${i%3}">
+      <h4>${m.label}</h4>
+      <div class="mrow"><span>Dias ativos</span><b>${m.activeDays}</b></div>
+      <div class="mrow"><span>Investimento</span><b>${fmtMoney(m.spend)}</b></div>
+      <div class="mrow"><span>Leads</span><b>${fmtNum(m.leads)}</b></div>
+      <div class="mrow"><span>Qualificados (est.)</span><b>${fmtNum(m.qual)}</b></div>
+      <div class="mrow"><span>CPL</span><b>${m.cpl!==null?fmtMoney(m.cpl):'-'}</b></div>
+      <div class="mrow"><span>CPC</span><b>${m.cpc!==null?fmtMoney(m.cpc):'-'}</b></div>
+      <div class="mrow"><span>CTR</span><b>${fmtPct(m.ctr)}</b></div>
+    </div>`).join('');
+
+  if (monthData.length >= 2) {
+    const a = monthData[monthData.length-2], b = monthData[monthData.length-1];
+    const metrics = [
+      {l:'Investimento', av:a.spend, bv:b.spend, fmt:fmtMoney, lowerBetter:false},
+      {l:'Leads', av:a.leads, bv:b.leads, fmt:fmtNum, lowerBetter:false},
+      {l:'Leads Qualificados', av:a.qual, bv:b.qual, fmt:fmtNum, lowerBetter:false},
+      {l:'CPL', av:a.cpl, bv:b.cpl, fmt:v=>v!==null?fmtMoney(v):'-', lowerBetter:true},
+      {l:'CPC', av:a.cpc, bv:b.cpc, fmt:v=>v!==null?fmtMoney(v):'-', lowerBetter:true},
+      {l:'CPM', av:a.cpm, bv:b.cpm, fmt:v=>v!==null?fmtMoney(v):'-', lowerBetter:true},
+      {l:'Cliques', av:a.clicks, bv:b.clicks, fmt:fmtNum, lowerBetter:false},
+      {l:'CTR', av:a.ctr, bv:b.ctr, fmt:fmtPct, lowerBetter:false},
+    ];
+    const rowsHtml = metrics.map(m => {
+      const av = m.av||0, bv = m.bv||0;
+      const diff = av!==0 ? ((bv-av)/Math.abs(av))*100 : (bv>0?100:0);
+      const good = m.lowerBetter ? diff<0 : diff>0;
+      const cls = diff===0 ? 'badge-yellow' : good ? 'badge-green' : 'badge-red';
+      return `<tr><td>${m.l}</td><td>${m.fmt(m.av)}</td><td>${m.fmt(m.bv)}</td><td><span class="badge ${cls}">${diff>=0?'+':''}${diff.toFixed(1)}%</span></td></tr>`;
+    }).join('');
+    document.getElementById('table-mensal').innerHTML = `<thead><tr><th>Métrica</th><th>${a.label}</th><th>${b.label}</th><th>Variação</th></tr></thead><tbody>${rowsHtml}</tbody>`;
+
+    document.getElementById('insights-mensal').innerHTML = `<h4>Variação entre os últimos 2 meses</h4><ul>
+      <li>Investimento: ${(((b.spend-a.spend)/(a.spend||1))*100).toFixed(1)}% | Leads: ${(((b.leads-a.leads)/(a.leads||1))*100).toFixed(1)}%</li>
+      <li>CPL: ${a.cpl && b.cpl ? (((b.cpl-a.cpl)/a.cpl)*100).toFixed(1)+'%' : '-'} | CPC: ${a.cpc && b.cpc ? (((b.cpc-a.cpc)/a.cpc)*100).toFixed(1)+'%' : '-'}</li>
+    </ul>`;
+  } else {
+    document.getElementById('table-mensal').innerHTML = `<thead><tr><th>Métrica</th><th>${monthData[0]?.label||'-'}</th></tr></thead><tbody><tr><td colspan="2" style="color:var(--text-muted)">Ainda não há 2 meses completos de dados para comparação. Exibindo apenas o mês disponível.</td></tr></tbody>`;
+    document.getElementById('insights-mensal').innerHTML = `<h4>Resumo</h4><ul><li>Dados disponíveis apenas para ${monthData[0]?.label || 'o período selecionado'}. O comparativo mensal será preenchido automaticamente conforme novos meses forem acumulados.</li></ul>`;
+  }
+
+  destroyChart('chart-invest-monthly');
+  const colors = ['#ff6b00','#3366ff','#00d68f','#ffaa00'];
+  CHARTS['chart-invest-monthly'] = new Chart(document.getElementById('chart-invest-monthly'), {
+    type:'bar',
+    data:{ labels: monthData.map(m=>m.label), datasets:[{ label:'Investimento', data: monthData.map(m=>m.spend), backgroundColor: monthData.map((_,i)=>colors[i%colors.length]) }]},
+    options: { ...chartOpts('R$'), plugins:{legend:{display:false}} }
+  });
+
+  destroyChart('chart-cpl-leads-monthly');
+  CHARTS['chart-cpl-leads-monthly'] = new Chart(document.getElementById('chart-cpl-leads-monthly'), {
+    data:{ labels: monthData.map(m=>m.label), datasets:[
+      {type:'bar', label:'Leads', data: monthData.map(m=>m.leads), backgroundColor:'rgba(51,102,255,0.6)', yAxisID:'y1'},
+      {type:'line', label:'CPL', data: monthData.map(m=>m.cpl), borderColor:'#ff6b00', yAxisID:'y'},
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      scales:{ x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#a0a0a0'}}, y:{position:'left',grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#ff6b00'}}, y1:{position:'right',grid:{display:false},ticks:{color:'#3366ff'}} },
+      plugins:{legend:{labels:{color:'#a0a0a0'}}} }
+  });
+}
+
+/* ============================================================
+   TABELA GENERICA COM ORDENACAO
+============================================================ */
+function renderSortableTable(tableId, cols, rows, rowRenderer) {
+  const table = document.getElementById(tableId);
+  const stateKey = tableId;
+  if (!SORT_STATE[stateKey]) SORT_STATE[stateKey] = { col: null, dir: 1 };
+  const st = SORT_STATE[stateKey];
+
+  table._cols = cols; table._rows = rows; table._renderer = rowRenderer;
+
+  if (st.col !== null) {
+    const colDef = cols[st.col];
+    rows = [...rows].sort((a,b) => {
+      let av = a[colDef.k], bv = b[colDef.k];
+      if (colDef.t === 'text') { av = String(av==null?'':av); bv = String(bv==null?'':bv); return st.dir * av.localeCompare(bv, 'pt-BR'); }
+      av = av===null||av===undefined ? -Infinity : av;
+      bv = bv===null||bv===undefined ? -Infinity : bv;
+      return st.dir * (av - bv);
+    });
+  }
+
+  const thead = `<tr>${cols.map((c,i) => `<th class="sortable ${st.col===i?(st.dir===1?'asc':'desc'):''}" data-idx="${i}" onclick="sortTable('${tableId}', ${i})">${c.label}<span class="arrow">▲</span></th>`).join('')}</tr>`;
+  table.querySelector('thead').innerHTML = thead;
+  table.querySelector('tbody').innerHTML = rows.length ? rows.map((r,i)=>rowRenderer(r,i)).join('') : `<tr><td colspan="${cols.length}" style="color:var(--text-muted);text-align:center;padding:20px;">Sem dados no período selecionado</td></tr>`;
+}
+function sortTable(tableId, idx) {
+  const st = SORT_STATE[tableId] || { col:null, dir:1 };
+  if (st.col === idx) st.dir = -st.dir; else { st.col = idx; st.dir = 1; }
+  SORT_STATE[tableId] = st;
+  const table = document.getElementById(tableId);
+  renderSortableTable(tableId, table._cols, table._rows, table._renderer);
+}
+
+/* ============================================================
+   TABS
+============================================================ */
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
+  });
+});
+
+/* ============================================================
+   INIT
+============================================================ */
+loadAll().catch(err => {
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('error-screen').style.display = 'flex';
+  document.getElementById('error-msg').textContent = err.message;
+  console.error(err);
+});
+</script>
+</body>
+</html>
