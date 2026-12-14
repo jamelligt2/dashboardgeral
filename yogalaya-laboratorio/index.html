@@ -291,7 +291,8 @@ const CONFIG = {
   // utm_source normalizado (sem espaço/_/-, minúsculo) que conta como tráfego pago
   // ── Canal da conversa (DM x WhatsApp) ─────────────────────────────
   // O Gerenciador traz só o total de conversas, então o canal sai do nome
-  // da campanha + conjunto. Testado nesta ordem; o que não bater = "Não identificado".
+  // da campanha + conjunto. Testado nesta ordem; o que não bater é dividido
+  // meio a meio entre DM e WhatsApp (conversas e investimento).
   CANAIS: [
     { id: 'wpp', nome: 'WhatsApp', regex: /(wpp|whats|zap|numero|número)/i },
     { id: 'dm',  nome: 'Direct (DM)', regex: /(\[dm\]|\bdm\b|direct)/i },
@@ -338,7 +339,7 @@ function parseCSV(text) {
   return rows;
 }
 const BRL = v => (!v || !isFinite(v)) ? '—' : 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const NUM = v => (!v || !isFinite(v)) ? '—' : Math.round(v).toLocaleString('pt-BR');
+const NUM = v => (!v || !isFinite(v)) ? '—' : (Math.round(v * 10) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const PCT = v => (!v || !isFinite(v)) ? '—' : (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
 const X = v => (!v || !isFinite(v)) ? '—' : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'x';
 const DBR = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
@@ -367,7 +368,7 @@ async function fetchSheetCSV(sheetName) {
 }
 
 function canalDe(txt) { const c = CONFIG.CANAIS.find(c => c.regex.test(txt)); return c ? c.id : 'outro'; }
-const CANAL_NOME = id => (CONFIG.CANAIS.find(c => c.id === id) || { nome: 'Não identificado' }).nome;
+const CANAL_NOME = id => (CONFIG.CANAIS.find(c => c.id === id) || { nome: 'DM/WhatsApp (50/50)' }).nome;
 // ── Processamento: Gerenciador ──────────────────────────────────────
 function processGerenciador(rows) {
   const hdr = rows[0] || [], C = {};
@@ -487,7 +488,11 @@ function showTab(id, el) {
 // ── Agregações ──────────────────────────────────────────────────────
 const blank = () => ({ convDm: 0, convWpp: 0, convOutro: 0, invDm: 0, invWpp: 0, invOutro: 0, canais: new Set(), inv: 0, reach: 0, imp: 0, cliques: 0, conv: 0, compras: 0, vendas: 0, vendasTr: 0, fat: 0, fatTr: 0, fatLiq: 0 });
 function addG(a, r) { a.inv += r.inv; a.reach += r.reach; a.imp += r.imp; a.cliques += r.cliques; a.conv += r.conv; a.compras += r.compras; a.vendasTr += r.compras;
-  if (r.canal === 'dm') { a.convDm += r.conv; a.invDm += r.inv; } else if (r.canal === 'wpp') { a.convWpp += r.conv; a.invWpp += r.inv; } else { a.convOutro += r.conv; a.invOutro += r.inv; }
+  if (r.canal === 'dm') { a.convDm += r.conv; a.invDm += r.inv; } else if (r.canal === 'wpp') { a.convWpp += r.conv; a.invWpp += r.inv; } else {
+    // Sem canal no nome: divide meio a meio entre DM e WhatsApp
+    a.convOutro += r.conv; a.invOutro += r.inv;
+    a.convDm += r.conv / 2; a.invDm += r.inv / 2; a.convWpp += r.conv / 2; a.invWpp += r.inv / 2;
+  }
   if (r.inv > 0 || r.conv > 0) a.canais.add(r.canal); }
 // Vendas do tráfego = compras registradas pelo Gerenciador (Action Omni Purchase).
 // O Gerenciador não traz valor, então o faturamento do tráfego é estimado: vendas × ticket médio real.
@@ -569,7 +574,7 @@ function renderTrafego(T, fs, dias) {
     kpi('Conversas iniciadas', NUM(T.conv), 'orange', `custo médio ${BRL(T.cpconv)}`),
     kpi('Conversas Direct (DM)', NUM(T.convDm), 'orange', `custo/conv. ${BRL(T.cpDm)} · invest. ${BRL(T.invDm)}`),
     kpi('Conversas WhatsApp', NUM(T.convWpp), 'orange', `custo/conv. ${BRL(T.cpWpp)} · invest. ${BRL(T.invWpp)}`),
-    ...(T.convOutro || T.invOutro ? [kpi('Conversas não identificadas', NUM(T.convOutro), '', `campanhas sem DM/WhatsApp no nome · invest. ${BRL(T.invOutro)}`)] : []),
+
     kpi('Vendas Tráfego', NUM(T.vendasTr), 'green', 'compras registradas no Gerenciador'),
     kpi('Fat. Tráfego (est.)', BRL(T.fatTr), 'green', 'vendas do tráfego × ticket médio'),
     kpi('ROAS Tráfego (est.)', X(div(T.fatTr, T.inv)), roasCls(div(T.fatTr, T.inv))),
@@ -642,8 +647,8 @@ function renderVisao(T, fs, dias) {
   const rows = [...dias].reverse().map(d => `<tr><td>${d.key.split('-').reverse().join('/')}</td><td>${BRL(d.inv)}</td><td>${NUM(d.conv)}</td><td>${NUM(d.convDm)}</td><td>${NUM(d.convWpp)}</td><td>${BRL(d.cpconv)}</td><td>${BRL(d.fat)}</td><td class="${roasCls(d.roas)}">${X(d.roas)}</td><td>${NUM(d.vendas)}</td><td>${NUM(d.vendasTr)}</td><td>${NUM(d.vendasOrg)}</td><td>${BRL(d.ticket)}</td><td>${BRL(d.cac)}</td></tr>`).join('');
   document.getElementById('tbl-dia').innerHTML = `<thead><tr><th>Data</th><th>Invest.</th><th>Conversas</th><th>DM</th><th>WhatsApp</th><th>Custo/Conv.</th><th>Fat. Total</th><th>ROAS</th><th>Vendas</th><th>Tráfego</th><th>Orgânicas</th><th>Ticket Médio</th><th>CAC</th></tr></thead><tbody>${rows}
     <tr class="total"><td>Total</td><td>${BRL(T.inv)}</td><td>${NUM(T.conv)}</td><td>${NUM(T.convDm)}</td><td>${NUM(T.convWpp)}</td><td>${BRL(T.cpconv)}</td><td>${BRL(T.fat)}</td><td>${X(T.roas)}</td><td>${NUM(T.vendas)}</td><td>${NUM(T.vendasTr)}</td><td>${NUM(T.vendasOrg)}</td><td>${BRL(T.ticket)}</td><td>${BRL(T.cac)}</td></tr></tbody>`;
-  const canRows = [['Direct (DM)', T.invDm, T.convDm], ['WhatsApp', T.invWpp, T.convWpp], ['Não identificado', T.invOutro, T.convOutro]].filter(r => r[1] || r[2]);
-  document.getElementById('tbl-canal').innerHTML = `<thead><tr><th>Canal</th><th>Invest.</th><th>Conversas</th><th>Custo/Conv.</th><th>% Conversas</th></tr></thead><tbody>${canRows.map(([n, i, c]) => `<tr><td>${n}</td><td>${BRL(i)}</td><td>${NUM(c)}</td><td>${BRL(div(i, c))}</td><td>${PCT(div(c, T.conv))}</td></tr>`).join('')}</tbody>`;
+  const canRows = [['Direct (DM)', T.invDm, T.convDm], ['WhatsApp', T.invWpp, T.convWpp]];
+  document.getElementById('tbl-canal').innerHTML = `<thead><tr><th>Canal</th><th>Invest.</th><th>Conversas</th><th>Custo/Conv.</th><th>% Conversas</th></tr></thead><tbody>${canRows.map(([n, i, c]) => `<tr><td>${n}</td><td>${BRL(i)}</td><td>${NUM(c)}</td><td>${BRL(div(i, c))}</td><td>${PCT(div(c, T.conv))}</td></tr>`).join('')}${T.convOutro || T.invOutro ? `<tr><td colspan="5" style="font-family:'DM Sans';color:rgba(255,255,255,.4);white-space:normal">Inclui ${NUM(T.convOutro)} conversas (${BRL(T.invOutro)}) de campanhas sem DM/WhatsApp no nome, divididas meio a meio entre os dois canais.</td></tr>` : ''}</tbody>`;
   // Campanhas
   const [f, t] = getRange();
   const { campanhas } = buildCriPubMaps(f, t);
@@ -717,8 +722,7 @@ function renderPeriodo(f, t) {
   chart('ch-sem-ctr', { type: 'line', data: { labels: sl, datasets: [{ label: 'CTR (%)', data: sem.map(w => +(w.ctr * 100).toFixed(2)), borderColor: C2, backgroundColor: C2, tension: .3 }] } });
   chart('ch-sem-conv', { type: 'bar', data: { labels: sl, datasets: [
     { label: 'DM', data: sem.map(w => w.convDm), backgroundColor: C2, stack: 'c' },
-    { label: 'WhatsApp', data: sem.map(w => w.convWpp), backgroundColor: 'rgba(46,204,113,.8)', stack: 'c' },
-    { label: 'Não identif.', data: sem.map(w => w.convOutro), backgroundColor: 'rgba(255,255,255,.25)', stack: 'c' }] }, options: { scales: { x: { stacked: true, ticks: { color: 'rgba(255,255,255,.45)', font: { size: 10 } }, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { color: 'rgba(255,255,255,.45)' }, grid: { color: 'rgba(255,255,255,.06)' } } } } });
+    { label: 'WhatsApp', data: sem.map(w => w.convWpp), backgroundColor: 'rgba(46,204,113,.8)', stack: 'c' }] }, options: { scales: { x: { stacked: true, ticks: { color: 'rgba(255,255,255,.45)', font: { size: 10 } }, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { color: 'rgba(255,255,255,.45)' }, grid: { color: 'rgba(255,255,255,.06)' } } } } });
   chart('ch-sem-vendas', { type: 'bar', data: { labels: sl, datasets: [{ label: 'Vendas', data: sem.map(w => w.vendas), backgroundColor: C1 }] } });
   const mesLbl = k => MESES[+k.slice(5, 7) - 1] + '/' + k.slice(0, 4);
   const mes = groupBy(d => d.slice(0, 7), f, t);
