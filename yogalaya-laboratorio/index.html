@@ -194,7 +194,7 @@ tr.total td{font-weight:700;color:#ff6b2b;border-top:1px solid rgba(255,107,43,.
     <button class="cri-sort-btn" onclick="setCriSort('cpconv',this)">Custo/Conversa</button>
     <button class="cri-sort-btn" onclick="setCriSort('ctr',this)">CTR</button>
     <button class="cri-sort-btn" onclick="setCriSort('cpc',this)">CPC</button>
-    <button class="cri-sort-btn" onclick="setCriSort('vendas',this)">Vendas</button>
+    <button class="cri-sort-btn" onclick="setCriSort('vendasTr',this)">Vendas</button>
   </div>
   <div class="ob-info">Ativo = teve investimento no último dia com dados do Gerenciador (a planilha não traz coluna de status). O mesmo nome de anúncio em posts diferentes aparece separado — cada card é um post.</div>
   <div class="cri-grid" id="cri-grid"></div>
@@ -212,7 +212,7 @@ tr.total td{font-weight:700;color:#ff6b2b;border-top:1px solid rgba(255,107,43,.
     <button class="pub-sort-btn" onclick="setPubSort('conv',this)">Conversas</button>
     <button class="pub-sort-btn" onclick="setPubSort('cpconv',this)">Custo/Conversa</button>
     <button class="pub-sort-btn" onclick="setPubSort('ctr',this)">CTR</button>
-    <button class="pub-sort-btn" onclick="setPubSort('vendas',this)">Vendas</button>
+    <button class="pub-sort-btn" onclick="setPubSort('vendasTr',this)">Vendas</button>
   </div>
   <div class="pub-grid" id="pub-grid"></div>
   <div class="tbl-wrap"><table id="tbl-pub"></table></div>
@@ -473,9 +473,15 @@ function showTab(id, el) {
 
 // ── Agregações ──────────────────────────────────────────────────────
 const blank = () => ({ inv: 0, reach: 0, imp: 0, cliques: 0, conv: 0, compras: 0, vendas: 0, vendasTr: 0, fat: 0, fatTr: 0, fatLiq: 0 });
-function addG(a, r) { a.inv += r.inv; a.reach += r.reach; a.imp += r.imp; a.cliques += r.cliques; a.conv += r.conv; a.compras += r.compras; }
-function addS(a, s) { a.vendas++; a.fat += s.fatTotal; a.fatLiq += s.fatLiq; if (s.trafego) { a.vendasTr++; a.fatTr += s.fatTotal; } }
+function addG(a, r) { a.inv += r.inv; a.reach += r.reach; a.imp += r.imp; a.cliques += r.cliques; a.conv += r.conv; a.compras += r.compras; a.vendasTr += r.compras; }
+// Vendas do tráfego = compras registradas pelo Gerenciador (Action Omni Purchase).
+// O Gerenciador não traz valor, então o faturamento do tráfego é estimado: vendas × ticket médio real.
+let TK_REF = 0;
+function addS(a, s) { a.vendas++; a.fat += s.fatTotal; a.fatLiq += s.fatLiq; }
 function derive(a) {
+  a.ticket = div(a.fat, a.vendas);
+  a.fatTr = a.vendasTr * TK_REF;   // ticket médio do período selecionado (mesma base em todas as linhas)
+  a.vendasOrg = Math.max(0, a.vendas - a.vendasTr); a.fatOrg = Math.max(0, a.fat - a.fatTr);
   a.ctr = div(a.cliques, a.imp); a.cpc = div(a.inv, a.cliques); a.cpm = div(a.inv, a.imp) * 1000;
   a.cpconv = div(a.inv, a.conv); a.txConv = div(a.conv, a.cliques);
   a.roas = div(a.fat, a.inv); a.roasTr = div(a.fatTr, a.inv); a.cac = div(a.inv, a.vendas); a.cacTr = div(a.inv, a.vendasTr);
@@ -503,20 +509,6 @@ function buildCriPubMaps(from, to) {
     if (r.inv > 0 && r.data > p.lastData) p.lastData = r.data;
     const k = touch(camp, r.campaign, { nome: r.campaign }); addG(k, r);
     if (r.inv > 0 && r.data > k.lastData) k.lastData = r.data;
-  }
-  // Vendas atribuídas via UTM (content = anúncio, medium/term = público, campaign = campanha)
-  for (const s of SALES) {
-    if (!inRange(s.data, from, to) || !s.trafego) continue;
-    const uc = norm(s.utmContent), um = norm(s.utmMedium), ut = norm(s.utmTerm), ucp = norm(s.utmCampaign);
-    if (uc) {
-      const cands = [...cri.values()].filter(c => norm(c.nome) === uc);
-      const best = cands.find(c => [...c.camps].some(x => norm(x) === ucp)) || cands[0];
-      if (best) addS(best, s);
-    }
-    const pb = [...pub.values()].find(p => (um && norm(p.nome) === um) || (ut && norm(p.nome) === ut));
-    if (pb) addS(pb, s);
-    const cp = [...camp.values()].find(c => ucp && norm(c.nome) === ucp);
-    if (cp) addS(cp, s);
   }
   const fin = m => [...m.values()].map(v => { derive(v); v.ativo = !!LAST_G_DATE && v.lastData === LAST_G_DATE; v.campList = [...v.camps].filter(Boolean); return v; });
   return { criativos: fin(cri), publicos: fin(pub), campanhas: fin(camp) };
@@ -549,20 +541,24 @@ function renderAll() {
   const tot = blank();
   GROWS.filter(r => inRange(r.data, f, t)).forEach(r => addG(tot, r));
   const fs = SALES.filter(s => inRange(s.data, f, t)); fs.forEach(s => addS(tot, s));
+  TK_REF = div(tot.fat, tot.vendas);
   derive(tot);
   const dias = groupBy(d => d, f, t);
   renderTrafego(tot, fs, dias); renderVisao(tot, fs, dias); renderCriPub(f, t); renderPeriodo(f, t);
 }
 
 function renderTrafego(T, fs, dias) {
-  const org = T.vendas - T.vendasTr, fatOrg = T.fat - T.fatTr;
   document.getElementById('kpi-trafego').innerHTML = [
     kpi('Investimento (Meta Ads)', BRL(T.inv), 'orange'),
     kpi('Conversas iniciadas', NUM(T.conv), 'orange'),
     kpi('Custo por conversa', BRL(T.cpconv)),
-    kpi('Fat. Tráfego (UTM)', BRL(T.fatTr), 'green', `${T.vendasTr} venda(s) com UTM Meta`),
-    kpi('Fat. Sem UTM / Orgânico', BRL(fatOrg), '', `${org} venda(s)`),
-    kpi('ROAS Total', X(T.roas), roasCls(T.roas), 'Faturamento total ÷ investimento'),
+    kpi('Vendas Tráfego', NUM(T.vendasTr), 'green', 'compras registradas no Gerenciador'),
+    kpi('Fat. Tráfego (est.)', BRL(T.fatTr), 'green', 'vendas do tráfego × ticket médio'),
+    kpi('ROAS Tráfego (est.)', X(div(T.fatTr, T.inv)), roasCls(div(T.fatTr, T.inv))),
+    kpi('CAC Tráfego', BRL(div(T.inv, T.vendasTr))),
+    kpi('Vendas Orgânicas', NUM(T.vendasOrg), '', 'total da planilha − tráfego'),
+    kpi('Fat. Orgânico (est.)', BRL(T.fatOrg)),
+    kpi('ROAS Total', X(T.roas), roasCls(T.roas), 'faturamento total ÷ investimento'),
     kpi('Vendas Total', NUM(T.vendas)),
     kpi('CAC Total', BRL(T.cac)),
     kpi('Ticket Médio', BRL(T.ticket)),
@@ -573,7 +569,7 @@ function renderTrafego(T, fs, dias) {
     kpi('CPM', BRL(T.cpm)),
   ].join('');
   document.getElementById('attr-info').innerHTML =
-    `As campanhas são de <b>mensagem</b> (Direct/WhatsApp): a venda fecha na conversa, então a maioria das compras chega <b>sem UTM</b> e aparece como "Sem UTM / Orgânico". Por isso o ROAS principal aqui é o <b>total</b> (todas as vendas ÷ investimento). Vendas da aba "Vendas até agora" com <code>utm_source=meta</code> entram como tráfego automaticamente. Faturamento = valor do produto, sem juros de parcelamento e já com cupom descontado.`;
+    `<b>Vendas do tráfego</b> = compras que o Gerenciador do Meta registrou (coluna "Action Omni Purchase"). <b>Orgânicas</b> = vendas aprovadas da aba "Vendas até agora" menos as do tráfego. Como o Gerenciador não traz o valor da compra, o <b>faturamento do tráfego é estimado</b> (vendas do tráfego × ticket médio real das vendas). O Meta pode contar a mesma compra em mais de uma campanha, então o número de vendas do tráfego pode ficar acima do real. Faturamento total = valor do produto, sem juros de parcelamento e já com cupom descontado.`;
   const steps = [['Impressões', T.imp], ['Cliques no link', T.cliques], ['Conversas iniciadas', T.conv], ['Vendas', T.vendas]];
   const mx = Math.max(...steps.map(s => s[1]), 1);
   document.getElementById('funil-bars').innerHTML = steps.map(([l, v]) =>
@@ -582,7 +578,8 @@ function renderTrafego(T, fs, dias) {
   document.getElementById('funil-taxas').innerHTML = [
     ['CTR (Impressões → Cliques)', PCT(T.ctr)],
     ['Cliques → Conversas', PCT(div(T.conv, T.cliques))],
-    ['Conversas → Vendas', PCT(div(T.vendas, T.conv))],
+    ['Conversas → Vendas (total)', PCT(div(T.vendas, T.conv))],
+    ['Conversas → Vendas tráfego', PCT(div(T.vendasTr, T.conv))],
     ['Investimento por venda (CAC)', BRL(T.cac)],
   ].map(([l, v]) => `<div class="taxa-item"><span>${l}</span><span class="taxa-val">${v}</span></div>`).join('');
   const lbl = dias.map(d => DBR(d.key));
@@ -595,13 +592,11 @@ function renderTrafego(T, fs, dias) {
   chart('ch-cpconv', { type: 'line', data: { labels: lbl, datasets: [{ label: 'Custo/conversa (R$)', data: dias.map(d => d.conv ? +d.cpconv.toFixed(2) : null), borderColor: C1, backgroundColor: 'rgba(255,107,43,.15)', fill: true, tension: .3, spanGaps: true }] } });
   document.getElementById('sales-count').textContent = `(${fs.length})`;
   document.getElementById('sales-strip').innerHTML = fs.length ? fs.map(s => `
-    <div class="sale-card ${s.trafego ? 'trafego' : ''}">
-      <div class="sale-name">${s.trafego ? '✅' : '⭐'} ${esc(s.nome || '—')}</div>
+    <div class="sale-card">
+      <div class="sale-name">🧾 ${esc(s.nome || '—')}</div>
       <div class="sale-val">${BRL(s.fatTotal)}</div>
       <div>📅 ${s.data.split('-').reverse().join('/')} · ${esc(s.pagamento || '—')}${+s.parcelas > 1 ? ' ' + s.parcelas + 'x' : ''}</div>
       <div>🎟️ ${esc(s.oferta)}${s.cupom ? ' · cupom ' + esc(s.cupom) : ''}</div>
-      ${s.trafego ? `<div>🎨 ${esc(s.utmContent || '—')} · 👥 ${esc(s.utmMedium || s.utmTerm || '—')}</div>` : ''}
-      <div>📍 ${s.trafego ? 'Meta Ads' : (s.utmSource ? esc(s.utmSource) : 'Sem UTM')}</div>
     </div>`).join('') : '<div style="color:rgba(255,255,255,.4);font-size:12px">Nenhuma venda aprovada no período.</div>';
 }
 
@@ -612,8 +607,8 @@ function renderVisao(T, fs, dias) {
     kpi('Fat. Líquido', BRL(T.fatLiq), '', 'após taxas da plataforma'),
     kpi('ROAS Total', X(T.roas), roasCls(T.roas)),
     kpi('Vendas Total', NUM(T.vendas)),
-    kpi('Tráfego (UTM)', NUM(T.vendasTr)),
-    kpi('Sem UTM / Orgânicas', NUM(T.vendas - T.vendasTr)),
+    kpi('Vendas Tráfego', NUM(T.vendasTr), '', 'Gerenciador'),
+    kpi('Vendas Orgânicas', NUM(T.vendasOrg)),
     kpi('Ticket Médio', BRL(T.ticket)),
     kpi('CAC Total', BRL(T.cac)),
     kpi('Custo por conversa', BRL(T.cpconv)),
@@ -623,14 +618,14 @@ function renderVisao(T, fs, dias) {
     { label: 'Faturamento', data: dias.map(d => +d.fat.toFixed(2)), backgroundColor: C1 },
     { label: 'Investimento', data: dias.map(d => +d.inv.toFixed(2)), backgroundColor: C2 }] } });
   chart('ch-vendas', { type: 'bar', data: { labels: lbl, datasets: [{ label: 'Vendas', data: dias.map(d => d.vendas), backgroundColor: C1 }] }, options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1, color: 'rgba(255,255,255,.45)' }, grid: { color: 'rgba(255,255,255,.06)' } }, x: { ticks: { color: 'rgba(255,255,255,.45)', font: { size: 10 } }, grid: { display: false } } } } });
-  const rows = [...dias].reverse().map(d => `<tr><td>${d.key.split('-').reverse().join('/')}</td><td>${BRL(d.inv)}</td><td>${NUM(d.conv)}</td><td>${BRL(d.cpconv)}</td><td>${BRL(d.fat)}</td><td class="${roasCls(d.roas)}">${X(d.roas)}</td><td>${NUM(d.vendas)}</td><td>${NUM(d.vendasTr)}</td><td>${NUM(d.vendas - d.vendasTr)}</td><td>${BRL(d.ticket)}</td><td>${BRL(d.cac)}</td></tr>`).join('');
-  document.getElementById('tbl-dia').innerHTML = `<thead><tr><th>Data</th><th>Invest.</th><th>Conversas</th><th>Custo/Conv.</th><th>Fat. Total</th><th>ROAS</th><th>Compras</th><th>Tráfego</th><th>Sem UTM</th><th>Ticket Médio</th><th>CAC</th></tr></thead><tbody>${rows}
-    <tr class="total"><td>Total</td><td>${BRL(T.inv)}</td><td>${NUM(T.conv)}</td><td>${BRL(T.cpconv)}</td><td>${BRL(T.fat)}</td><td>${X(T.roas)}</td><td>${NUM(T.vendas)}</td><td>${NUM(T.vendasTr)}</td><td>${NUM(T.vendas - T.vendasTr)}</td><td>${BRL(T.ticket)}</td><td>${BRL(T.cac)}</td></tr></tbody>`;
+  const rows = [...dias].reverse().map(d => `<tr><td>${d.key.split('-').reverse().join('/')}</td><td>${BRL(d.inv)}</td><td>${NUM(d.conv)}</td><td>${BRL(d.cpconv)}</td><td>${BRL(d.fat)}</td><td class="${roasCls(d.roas)}">${X(d.roas)}</td><td>${NUM(d.vendas)}</td><td>${NUM(d.vendasTr)}</td><td>${NUM(d.vendasOrg)}</td><td>${BRL(d.ticket)}</td><td>${BRL(d.cac)}</td></tr>`).join('');
+  document.getElementById('tbl-dia').innerHTML = `<thead><tr><th>Data</th><th>Invest.</th><th>Conversas</th><th>Custo/Conv.</th><th>Fat. Total</th><th>ROAS</th><th>Vendas</th><th>Tráfego</th><th>Orgânicas</th><th>Ticket Médio</th><th>CAC</th></tr></thead><tbody>${rows}
+    <tr class="total"><td>Total</td><td>${BRL(T.inv)}</td><td>${NUM(T.conv)}</td><td>${BRL(T.cpconv)}</td><td>${BRL(T.fat)}</td><td>${X(T.roas)}</td><td>${NUM(T.vendas)}</td><td>${NUM(T.vendasTr)}</td><td>${NUM(T.vendasOrg)}</td><td>${BRL(T.ticket)}</td><td>${BRL(T.cac)}</td></tr></tbody>`;
   // Campanhas
   const [f, t] = getRange();
   const { campanhas } = buildCriPubMaps(f, t);
   campanhas.sort((a, b) => b.inv - a.inv);
-  document.getElementById('tbl-camp').innerHTML = `<thead><tr><th>Campanha</th><th>Invest.</th><th>Cliques</th><th>CTR</th><th>Conversas</th><th>Custo/Conv.</th></tr></thead><tbody>${campanhas.map(c => `<tr><td>${c.ativo ? '🟢' : '⚪'} ${esc(c.nome)}</td><td>${BRL(c.inv)}</td><td>${NUM(c.cliques)}</td><td>${PCT(c.ctr)}</td><td>${NUM(c.conv)}</td><td>${BRL(c.cpconv)}</td></tr>`).join('')}</tbody>`;
+  document.getElementById('tbl-camp').innerHTML = `<thead><tr><th>Campanha</th><th>Invest.</th><th>Cliques</th><th>CTR</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas Tráfego</th><th>CAC</th></tr></thead><tbody>${campanhas.map(c => `<tr><td>${c.ativo ? '🟢' : '⚪'} ${esc(c.nome)}</td><td>${BRL(c.inv)}</td><td>${NUM(c.cliques)}</td><td>${PCT(c.ctr)}</td><td>${NUM(c.conv)}</td><td>${BRL(c.cpconv)}</td><td>${NUM(c.vendasTr)}</td><td>${BRL(div(c.inv, c.vendasTr))}</td></tr>`).join('')}</tbody>`;
   const grp = (fn) => { const m = new Map(); fs.forEach(s => { const k = fn(s) || '—'; if (!m.has(k)) m.set(k, { n: 0, fat: 0 }); const o = m.get(k); o.n++; o.fat += s.fatTotal; }); return [...m.entries()].sort((a, b) => b[1].fat - a[1].fat); };
   const tblG = (id, title, list) => document.getElementById(id).innerHTML = `<thead><tr><th>${title}</th><th>Vendas</th><th>Faturamento</th><th>Ticket</th><th>% Fat.</th></tr></thead><tbody>${list.map(([k, o]) => `<tr><td>${esc(k)}</td><td>${o.n}</td><td>${BRL(o.fat)}</td><td>${BRL(div(o.fat, o.n))}</td><td>${PCT(div(o.fat, T.fat))}</td></tr>`).join('') || '<tr><td colspan="5">—</td></tr>'}</tbody>`;
   tblG('tbl-oferta', 'Oferta', grp(s => s.oferta));
@@ -663,13 +658,13 @@ function renderCriPub(f, t) {
         <div class="cri-metric"><span class="cri-metric-label">Impressões</span><span class="cri-metric-val">${NUM(c.imp)}</span></div>
         <div class="cri-metric"><span class="cri-metric-label">CTR</span><span class="cri-metric-val">${PCT(c.ctr)}</span></div>
         <div class="cri-metric"><span class="cri-metric-label">CPC</span><span class="cri-metric-val">${BRL(c.cpc)}</span></div>
-        <div class="cri-metric"><span class="cri-metric-label">Vendas (UTM)</span><span class="cri-metric-val">${NUM(c.vendas)}</span></div>
-        <div class="cri-metric"><span class="cri-metric-label">ROAS (UTM)</span><span class="cri-metric-val">${X(c.roas)}</span></div>
+        <div class="cri-metric"><span class="cri-metric-label">Vendas (Gerenciador)</span><span class="cri-metric-val">${NUM(c.vendasTr)}</span></div>
+        <div class="cri-metric"><span class="cri-metric-label">ROAS (est.)</span><span class="cri-metric-val">${X(div(c.fatTr, c.inv))}</span></div>
       </div>
       ${c.link ? `<a class="cri-link" href="${esc(c.link)}" target="_blank" rel="noopener">🔗 ${esc(c.link.replace('https://www.', ''))}</a>` : ''}
     </div>`).join('') || '<div style="color:rgba(255,255,255,.4);font-size:12px">Nenhum criativo no período.</div>';
-  const head = `<thead><tr><th>Nome</th><th>Status</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>CPM</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas</th><th>Fat.</th><th>ROAS</th></tr></thead>`;
-  const row = c => `<tr><td>${esc(c.nome)}${c.campList.length === 1 ? ` <span style="color:rgba(255,255,255,.3);font-size:10px">· ${esc(c.campList[0])}</span>` : ''}</td><td>${c.ativo ? '🟢' : '⚪'}</td><td>${BRL(c.inv)}</td><td>${NUM(c.imp)}</td><td>${NUM(c.cliques)}</td><td>${PCT(c.ctr)}</td><td>${BRL(c.cpc)}</td><td>${BRL(c.cpm)}</td><td>${NUM(c.conv)}</td><td>${BRL(c.cpconv)}</td><td>${NUM(c.vendas)}</td><td>${BRL(c.fat)}</td><td>${X(c.roas)}</td></tr>`;
+  const head = `<thead><tr><th>Nome</th><th>Status</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>CPM</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas Tráfego</th><th>Fat. (est.)</th><th>ROAS (est.)</th></tr></thead>`;
+  const row = c => `<tr><td>${esc(c.nome)}${c.campList.length === 1 ? ` <span style="color:rgba(255,255,255,.3);font-size:10px">· ${esc(c.campList[0])}</span>` : ''}</td><td>${c.ativo ? '🟢' : '⚪'}</td><td>${BRL(c.inv)}</td><td>${NUM(c.imp)}</td><td>${NUM(c.cliques)}</td><td>${PCT(c.ctr)}</td><td>${BRL(c.cpc)}</td><td>${BRL(c.cpm)}</td><td>${NUM(c.conv)}</td><td>${BRL(c.cpconv)}</td><td>${NUM(c.vendasTr)}</td><td>${BRL(c.fatTr)}</td><td>${X(div(c.fatTr, c.inv))}</td></tr>`;
   document.getElementById('tbl-cri').innerHTML = head + '<tbody>' + cris.map(row).join('') + '</tbody>';
   const pubs = sortList(filt(publicos, pubFilter), pubSort);
   document.getElementById('pub-grid').innerHTML = pubs.map(p => `
@@ -681,7 +676,7 @@ function renderCriPub(f, t) {
         <div class="pub-metric"><div class="pub-metric-val">${BRL(p.cpconv)}</div><div class="pub-metric-lbl">Custo/Conv.</div></div>
         <div class="pub-metric"><div class="pub-metric-val neutral">${PCT(p.ctr)}</div><div class="pub-metric-lbl">CTR</div></div>
         <div class="pub-metric"><div class="pub-metric-val neutral">${BRL(p.cpc)}</div><div class="pub-metric-lbl">CPC</div></div>
-        <div class="pub-metric"><div class="pub-metric-val neutral">${NUM(p.vendas)}</div><div class="pub-metric-lbl">Vendas (UTM)</div></div>
+        <div class="pub-metric"><div class="pub-metric-val neutral">${NUM(p.vendasTr)}</div><div class="pub-metric-lbl">Vendas (Gerenc.)</div></div>
       </div>
     </div>`).join('') || '<div style="color:rgba(255,255,255,.4);font-size:12px">Nenhum público no período.</div>';
   document.getElementById('tbl-pub').innerHTML = head + '<tbody>' + pubs.map(row).join('') + '</tbody>';
@@ -689,7 +684,7 @@ function renderCriPub(f, t) {
 
 function renderPeriodo(f, t) {
   const tbl = (id, list, lblFn) => {
-    document.getElementById(id).innerHTML = `<thead><tr><th>Período</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas</th><th>Fat.</th><th>ROAS</th><th>CAC</th></tr></thead><tbody>${[...list].reverse().map(w => `<tr><td>${lblFn(w.key)}</td><td>${BRL(w.inv)}</td><td>${NUM(w.imp)}</td><td>${NUM(w.cliques)}</td><td>${PCT(w.ctr)}</td><td>${BRL(w.cpc)}</td><td>${NUM(w.conv)}</td><td>${BRL(w.cpconv)}</td><td>${NUM(w.vendas)}</td><td>${BRL(w.fat)}</td><td class="${roasCls(w.roas)}">${X(w.roas)}</td><td>${BRL(w.cac)}</td></tr>`).join('')}</tbody>`;
+    document.getElementById(id).innerHTML = `<thead><tr><th>Período</th><th>Invest.</th><th>Impr.</th><th>Cliques</th><th>CTR</th><th>CPC</th><th>Conversas</th><th>Custo/Conv.</th><th>Vendas</th><th>Tráfego</th><th>Fat.</th><th>ROAS</th><th>CAC</th></tr></thead><tbody>${[...list].reverse().map(w => `<tr><td>${lblFn(w.key)}</td><td>${BRL(w.inv)}</td><td>${NUM(w.imp)}</td><td>${NUM(w.cliques)}</td><td>${PCT(w.ctr)}</td><td>${BRL(w.cpc)}</td><td>${NUM(w.conv)}</td><td>${BRL(w.cpconv)}</td><td>${NUM(w.vendas)}</td><td>${NUM(w.vendasTr)}</td><td>${BRL(w.fat)}</td><td class="${roasCls(w.roas)}">${X(w.roas)}</td><td>${BRL(w.cac)}</td></tr>`).join('')}</tbody>`;
   };
   const wkLbl = k => { const e = new Date(k + 'T12:00:00'); e.setDate(e.getDate() + 6); return `${DBR(k)} – ${DBR(e.toISOString().slice(0, 10))}`; };
   const sem = groupBy(weekKey, f, t);
