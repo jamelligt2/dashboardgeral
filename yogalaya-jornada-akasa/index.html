@@ -376,6 +376,7 @@ async function loadData(){
       utmContent: findCol(vHeader, ['utm_content']),
       ciclo: findCol(vHeader, ['assinatura ciclo']),
       rppcContent: findCol(vHeader, ['rppc utm content']),
+      rppcCampaign: findCol(vHeader, ['rppc utm campaign']),
     };
     if (W.status < 0 || W.valor < 0) throw new Error(`Aba "${CONFIG.VENDAS_SHEET}": não encontrei colunas de status/valor. Confira o nome da aba.`);
 
@@ -403,10 +404,18 @@ async function loadData(){
       const utmSourceN = norm(g(W.utmSource)).replace(/[\s_-]/g,'');
       const rppcContentRaw = g(W.rppcContent);
       const rppcContentN = norm(rppcContentRaw).replace(/\s+/g,'');
+      const rppcCampaignRaw = g(W.rppcCampaign);
+      const rppcCampaignN = norm(rppcCampaignRaw);
       const rppcIsAdoNosso = AD_NAMES_META.has(rppcContentN);
-      // Tráfego pago = veio com utm_source=meta_ads OU o "rppc utm content"
-      // (atribuição da Guru) bate com um dos nossos anúncios do Meta Ads.
-      const isTrafego = (utmSourceN === 'metaads') || rppcIsAdoNosso;
+      // campanha com a nomenclatura "[JGT][VENDAS][...]" = campanha de Meta Ads
+      // da própria Jamelli GT (qualquer produto — o clique é sempre pago)
+      const rppcIsCampanhaJGT = rppcCampaignN.replace(/\s/g,'').includes('[jgt]');
+      // macro não resolvida pela Guru ({{campaign.name}} virou "-campaign.name-")
+      // mas o clique ainda veio de um link de anúncio pago
+      const rppcPlaceholderNaoResolvido = rppcCampaignN.replace(/\s/g,'') === '-campaign.name-';
+      // Tráfego pago = utm_source=meta_ads OU o "rppc utm content"/"rppc utm campaign"
+      // (atribuição da Guru) identifica o clique como vindo de um anúncio do Meta Ads.
+      const isTrafego = (utmSourceN === 'metaads') || rppcIsAdoNosso || rppcIsCampanhaJGT || rppcPlaceholderNaoResolvido;
       const cat = isTrafego ? 'traf' : 'org';
       let utmContent = g(W.utmContent);
       if (/\{\{.*\}\}/.test(utmContent) || !utmContent) utmContent = '';
