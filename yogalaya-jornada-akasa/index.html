@@ -375,8 +375,16 @@ async function loadData(){
       utmMedium: findCol(vHeader, ['utm_medium']),
       utmContent: findCol(vHeader, ['utm_content']),
       ciclo: findCol(vHeader, ['assinatura ciclo']),
+      rppcContent: findCol(vHeader, ['rppc utm content']),
     };
     if (W.status < 0 || W.valor < 0) throw new Error(`Aba "${CONFIG.VENDAS_SHEET}": não encontrei colunas de status/valor. Confira o nome da aba.`);
+
+    // Nomes de anúncio conhecidos desta campanha (vindos do Gerenciador/Meta Ads),
+    // usados para casar com "rppc utm content" e identificar tráfego pago do Meta
+    // mesmo quando utm_source não veio preenchido no checkout.
+    const AD_NAMES_META = new Set(
+      GROWS.map(r => norm(r.ad).replace(/\s+/g,'')).filter(Boolean)
+    );
 
     const sales = [];
     for (let i=1; i<vRowsRaw.length; i++){
@@ -393,10 +401,17 @@ async function loadData(){
       const data = parseDataPedido(g(W.dataPedido));
       if (!data) continue;
       const utmSourceN = norm(g(W.utmSource)).replace(/[\s_-]/g,'');
-      const isTrafego = utmSourceN === 'metaads';
+      const rppcContentRaw = g(W.rppcContent);
+      const rppcContentN = norm(rppcContentRaw).replace(/\s+/g,'');
+      const rppcIsAdoNosso = AD_NAMES_META.has(rppcContentN);
+      // Tráfego pago = veio com utm_source=meta_ads OU o "rppc utm content"
+      // (atribuição da Guru) bate com um dos nossos anúncios do Meta Ads.
+      const isTrafego = (utmSourceN === 'metaads') || rppcIsAdoNosso;
       const cat = isTrafego ? 'traf' : 'org';
       let utmContent = g(W.utmContent);
-      if (/\{\{.*\}\}/.test(utmContent) || !utmContent) utmContent = 'Não identificado';
+      if (/\{\{.*\}\}/.test(utmContent) || !utmContent) utmContent = '';
+      if (!utmContent && rppcIsAdoNosso) utmContent = rppcContentRaw; // usa o nome do anúncio vindo do rppc quando utm_content não veio
+      if (!utmContent) utmContent = 'Não identificado';
       sales.push({
         data, status: statusRaw, cat,
         valor: money(g(W.valor)),
