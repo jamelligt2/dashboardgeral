@@ -177,6 +177,17 @@ const CONFIG = {
   IGNORAR_EMAILS:       ['johndoe@example.com'],
   LABEL_OB:             'Gravação',
 
+  // Atribuição manual: vendas sem UTM meta_ads que vieram do pixel (informado pela gestora em 18/12/2026).
+  // Contam como tráfego no faturamento/ROAS/CAC e aparecem marcadas como "atribuição manual (pixel)".
+  // Não são atribuídas a criativo/público (não há UTM de anúncio).
+  ATRIBUICAO_MANUAL: {
+    'UJ2enwf': 'pixel',  // Shirley Moraes Pinto
+    'hRwfLCt': 'pixel',  // Adrianne Zaffari
+    'eGXQh6Q': 'pixel',  // Herminia Lobo
+    'P2fvFJq': 'pixel',  // Nandini Khosla Chaba
+    'X5iE6mw': 'pixel',  // Joana Salgado
+  },
+
   // Colunas da aba Vendas (Kiwify) — por nome de cabeçalho
   W: {
     orderId:     'ID da venda',
@@ -298,9 +309,9 @@ function processSales(rows){
     const k=CONFIG.VALORES_EM_CENTAVOS?100:1;
     let total=num(g('valor'))/k; if(!total) total=num(g('cobrado'))/k;
     const fatOB=Math.max(0,total-CONFIG.PRODUTO_PRECO_BASE);
-    const s={ data, nome:g('cliente'), email:g('email'), oferta:g('oferta'), fatTotal:total, fatPrincipal:total-fatOB, fatOB, temOB:fatOB>0.01,
+    const s={ id:g('orderId'), data, nome:g('cliente'), email:g('email'), oferta:g('oferta'), fatTotal:total, fatPrincipal:total-fatOB, fatOB, temOB:fatOB>0.01,
       utmSource:g('utmSource'), utmMedium:g('utmMedium'), utmCampaign:g('utmCampaign'), utmContent:g('utmContent') };
-    s.trafego=isTrafego(s); diag.vendas++; sales.push(s);
+    s.trafego=isTrafego(s); if(!s.trafego&&CONFIG.ATRIBUICAO_MANUAL[s.id]){ s.trafego=true; s.manual=CONFIG.ATRIBUICAO_MANUAL[s.id]; } diag.vendas++; sales.push(s);
   }
   return {sales,diag};
 }
@@ -395,7 +406,7 @@ function salesCards(list){
       ${s.temOB?`<div class="sale-line sale-ob">🛒 OB (${esc(CONFIG.LABEL_OB)}): ${brl(s.fatOB)}</div>`:''}
       <div class="sale-line">🎨 ${esc(s.utmContent||'—')}</div>
       <div class="sale-line">👥 ${esc(s.utmMedium||'—')}</div>
-      <div class="sale-line">📍 ${s.trafego?'Meta Ads':esc(s.utmSource||'Orgânico')}${s.utmCampaign?' · '+esc(s.utmCampaign):''}</div>
+      <div class="sale-line">📍 ${s.manual?'Tráfego · atribuição manual ('+esc(s.manual)+')':s.trafego?'Meta Ads':esc(s.utmSource||'Orgânico')}${s.utmCampaign?' · '+esc(s.utmCampaign):''}</div>
     </div>`).join('')+'</div>';
 }
 
@@ -412,7 +423,7 @@ function renderTrafego(){
   const g=sumG(fG()), s=sumS(fS()), days=dayMap(fG(),fS());
   const fatTot=s.fT+s.fO, vTot=s.vT+s.vO;
   const html=`
-  <div class="ob-info">ℹ️ <b>Tráfego</b> = vendas com UTM source <b>meta_ads</b>; o restante é orgânico. Faturamento vem da aba Vendas (Kiwify, valor do produto sem juros de parcelamento). <b>OB</b> = diferença entre a oferta "Imersão + Gravação" (R$ 97) e o produto base (R$ 37).</div>
+  <div class="ob-info">ℹ️ <b>Tráfego</b> = vendas com UTM source <b>meta_ads</b> mais vendas com atribuição manual (pixel, lista no CONFIG); o restante é orgânico. Faturamento vem da aba Vendas (Kiwify, valor do produto sem juros de parcelamento). <b>OB</b> = diferença entre a oferta "Imersão + Gravação" (R$ 97) e o produto base (R$ 37).</div>
   <div class="kpi-grid">
     ${kpi('Investimento (Meta Ads)',brl(g.inv),'orange')}
     ${kpi('Fat. Tráfego',brl(s.fT),'green')}
@@ -502,7 +513,7 @@ function listHTML(items,kind){
 }
 function setStatus(k,v){ if(k==='cri')CRI_STATUS=v; else PUB_STATUS=v; renderAll(); }
 function setSort(k,v){ if(k==='cri')CRI_SORT=v; else PUB_SORT=v; renderAll(); }
-function renderCriativos(){ const m=buildCriPubMaps(FROM,TO); document.getElementById('tab-criativos').innerHTML=`<div class="ob-info">Vendas atribuídas pelo <b>utm_content</b> (nome do anúncio) — apenas vendas de tráfego (meta_ads).</div>`+listHTML(m.cri,'cri'); }
+function renderCriativos(){ const m=buildCriPubMaps(FROM,TO); document.getElementById('tab-criativos').innerHTML=`<div class="ob-info">Vendas atribuídas pelo <b>utm_content</b> (nome do anúncio) — apenas vendas de tráfego com UTM de anúncio (as de atribuição manual não entram aqui).</div>`+listHTML(m.cri,'cri'); }
 function renderPublicos(){ const m=buildCriPubMaps(FROM,TO); document.getElementById('tab-publicos').innerHTML=`<div class="ob-info">Públicos = conjuntos de anúncios. Vendas atribuídas pelo <b>utm_medium</b> (nome do conjunto).</div>`+listHTML(m.pub,'pub'); }
 
 function weekStart(d){ const t=new Date(d+'T12:00:00'); const wd=(t.getDay()+6)%7; t.setDate(t.getDate()-wd); return t.toISOString().slice(0,10); }
