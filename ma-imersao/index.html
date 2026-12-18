@@ -164,36 +164,34 @@ const CONFIG = {
 
   SHEET_ID:         '11Vv0SyRL0_VeRluwoAgZX4q--yIF-20Q1HUwuLxzQ0I',
   GERENCIADOR_SHEET:'Meta_Ads',
-  WEBHOOK_SHEET:    'Webhook',
+  WEBHOOK_SHEET:    'Vendas',   // aba de vendas (export Kiwify)
   DATA_MINIMA:      '2026-12-01',
 
   // Produto: "Imersão: uma forma de voltar para si" (R$ 37). Oferta "Imersão + Gravação" (R$ 97)
   // => diferença (R$ 60) é tratada como upgrade/order bump.
   PRODUTO_NOME:         'imers',
   PRODUTO_PRECO_BASE:   37,
-  VALORES_EM_CENTAVOS:  true,   // Kiwify
+  VALORES_EM_CENTAVOS:  false,  // aba Vendas já vem em reais (ex.: 37.00)
   STATUS_APROVADO:      ['paid','approved'],
   STATUS_NEGATIVO:      ['refunded','chargedback','chargeback','canceled','cancelled','refused'],
-  IGNORAR_EMAILS:       ['johndoe@example.com'],   // linha de teste do webhook
+  IGNORAR_EMAILS:       ['johndoe@example.com'],
   LABEL_OB:             'Gravação',
 
-  // Colunas do Webhook (Kiwify) — por nome de cabeçalho (primeira ocorrência)
+  // Colunas da aba Vendas (Kiwify) — por nome de cabeçalho
   W: {
-    orderId:     'order_id',
-    status:      'order_status',
-    evento:      'webhook_event_type',
-    data:        'approved_date',
-    reembolso:   'refunded_at',
-    produto:     'Product.product_name',
-    oferta:      'Product.product_offer_name',
-    cliente:     'Customer.full_name',
-    email:       'Customer.email',
-    valor:       'Commissions.product_base_price',   // preço do produto, sem juros de parcelamento
-    cobrado:     'Commissions.charge_amount',
-    utmSource:   'TrackingParameters.utm_source',
-    utmMedium:   'TrackingParameters.utm_medium',    // conjunto (público)
-    utmCampaign: 'TrackingParameters.utm_campaign',  // campanha
-    utmContent:  'TrackingParameters.utm_content',   // anúncio (criativo)
+    orderId:     'ID da venda',
+    status:      'Status',
+    data:        'Data de Atualização',   // data da aprovação do pagamento (dd/mm/aaaa hh:mm)
+    produto:     'Produto',
+    oferta:      'Oferta',
+    cliente:     'Cliente',
+    email:       'Email',
+    valor:       'Preço base do produto', // preço do produto, sem juros de parcelamento
+    cobrado:     'Total com acréscimo',
+    utmSource:   'Tracking utm_source',
+    utmMedium:   'Tracking utm_medium',    // conjunto (público)
+    utmCampaign: 'Tracking utm_campaign',  // campanha
+    utmContent:  'Tracking utm_content',   // anúncio (criativo)
   },
 
   // Colunas do Gerenciador (0-based) — aba Meta_Ads
@@ -283,20 +281,15 @@ function processSales(rows){
   if(rows.length<2) return {sales:[],diag};
   const hdr=rows[0]; const W={};
   for(const [k,n] of Object.entries(CONFIG.W)) W[k]=findCol(hdr,n);
-  if(W.data<0||W.status<0) throw new Error(`Aba "${CONFIG.WEBHOOK_SHEET}": colunas esperadas não encontradas.`);
+  if(W.data<0||W.status<0||W.valor<0) throw new Error(`Aba "${CONFIG.WEBHOOK_SHEET}": colunas esperadas não encontradas.`);
   const seen=new Map(); const sales=[];
   for(let i=1;i<rows.length;i++){
     const r=rows[i]; if(!r.some(x=>String(x).trim())) continue;
     diag.linhas++;
-    // Vendas de boleto chegam do Make com colunas deslocadas (+2 a partir de created_at). Realinha pelo evento 'order_*'.
-    let sh=0; const evIdx=r.findIndex((v,ix)=>ix>=17&&ix<=24&&/^order_[a-z_]+$/.test(String(v).trim()));
-    if(evIdx>=0&&W.evento>=0) sh=Math.max(0,evIdx-W.evento);
-    if(sh) diag.realinhadas=(diag.realinhadas||0)+1;
-    const SHIFT_FROM=15;
-    const g=k=>{ if(W[k]<0) return ''; const ix=W[k]+(W[k]>=SHIFT_FROM?sh:0); return String(r[ix]==null?'':r[ix]).trim(); };
+    const g=k=>W[k]>=0?String(r[W[k]]==null?'':r[W[k]]).trim():'';
     if(CONFIG.IGNORAR_EMAILS.includes(norm(g('email')))){ diag.teste++; continue; }
-    const st=norm(g('status')), ev=norm(g('evento'));
-    if(g('reembolso') && !g('reembolso').startsWith('1970') || CONFIG.STATUS_NEGATIVO.includes(st) || /refund|chargeback/.test(ev)){ diag.reembolsadas++; continue; }
+    const st=norm(g('status'));
+    if(CONFIG.STATUS_NEGATIVO.includes(st)){ diag.reembolsadas++; continue; }
     if(!CONFIG.STATUS_APROVADO.includes(st)){ diag.naoAprovadas++; continue; }
     const data=parseDate(g('data')); if(!data){ diag.naoAprovadas++; continue; }
     if(CONFIG.DATA_MINIMA && data<CONFIG.DATA_MINIMA){ diag.antesDataMin++; continue; }
@@ -419,7 +412,7 @@ function renderTrafego(){
   const g=sumG(fG()), s=sumS(fS()), days=dayMap(fG(),fS());
   const fatTot=s.fT+s.fO, vTot=s.vT+s.vO;
   const html=`
-  <div class="ob-info">ℹ️ <b>Tráfego</b> = vendas com UTM source <b>meta_ads</b>; o restante é orgânico. Faturamento vem do Webhook (Kiwify, valor do produto sem juros de parcelamento). <b>OB</b> = diferença entre a oferta "Imersão + Gravação" (R$ 97) e o produto base (R$ 37).</div>
+  <div class="ob-info">ℹ️ <b>Tráfego</b> = vendas com UTM source <b>meta_ads</b>; o restante é orgânico. Faturamento vem da aba Vendas (Kiwify, valor do produto sem juros de parcelamento). <b>OB</b> = diferença entre a oferta "Imersão + Gravação" (R$ 97) e o produto base (R$ 37).</div>
   <div class="kpi-grid">
     ${kpi('Investimento (Meta Ads)',brl(g.inv),'orange')}
     ${kpi('Fat. Tráfego',brl(s.fT),'green')}
@@ -553,7 +546,7 @@ async function loadData(){
   try{
     msg.textContent='Carregando gerenciador (Meta Ads)...';
     const g=parseCSV(await fetchSheetCSV(CONFIG.GERENCIADOR_SHEET));
-    msg.textContent='Carregando vendas (Webhook)...';
+    msg.textContent='Carregando vendas (aba Vendas)...';
     const w=parseCSV(await fetchSheetCSV(CONFIG.WEBHOOK_SHEET));
     GROWS=processGerenciador(g);
     const r=processSales(w); SALES=r.sales.sort((a,b)=>b.data.localeCompare(a.data)); DIAG=r.diag;
