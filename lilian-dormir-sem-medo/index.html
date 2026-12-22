@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard — Jamelli GT</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1a1a2e;color:#e8e6f0;font-family:'DM Sans',sans-serif;min-height:100vh}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#12121f}::-webkit-scrollbar-thumb{background:#ff6b2b55;border-radius:3px}
+.topbar{background:#12121f;padding:12px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.07);position:sticky;top:0;z-index:100;flex-wrap:wrap;gap:10px}
+.brand{font-size:17px;font-weight:700;color:#ff6b2b}
+.subtitle{font-size:11px;color:rgba(255,255,255,.4);margin-top:2px}
+.logo-jgt{display:flex;align-items:center;gap:10px}.logo-jgt svg{width:36px;height:36px;flex-shrink:0}
+.logo-text{display:flex;flex-direction:column}
+.logo-text strong{font-size:13px;font-weight:700;color:#ff6b2b;letter-spacing:.3px}
+.logo-text span{font-size:10px;color:rgba(255,255,255,.35);margin-top:1px}
+.period-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.period-bar label{font-size:11px;color:rgba(255,255,255,.45)}
+.date-input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:#e8e6f0;padding:5px 10px;border-radius:6px;font-size:12px;font-family:'DM Sans',sans-serif;outline:none;min-width:118px}
+.date-input:focus{border-color:#ff6b2b}
+.date-input::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.5;cursor:pointer}
+.period-sep{color:rgba(255,255,255,.2)}
+.preset-btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.6);padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px;font-family:'DM Sans',sans-serif;white-space:nowrap}
+.preset-btn:hover,.preset-btn.active{background:rgba(255,107,43,.2);border-color:#ff6b2b;color:#ff6b2b;font-weight:600}
+.range-info{font-size:11px;color:rgba(255,107,43,.75);font-family:'DM Mono',monospace}
+.tabs{display:flex;border-bottom:1px solid rgba(255,255,255,.07);background:#12121f;padding:0 28px;overflow-x:auto}
+.tab{padding:12px 20px;cursor:pointer;font-size:13px;color:rgba(255,255,255,.5);border-bottom:2px solid transparent;white-space:nowrap}
+.tab:hover{color:#e8e6f0}.tab.active{color:#ff6b2b;border-bottom-color:#ff6b2b;font-weight:600}
+.content{padding:24px 28px;display:none}.content.active{display:block}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:20px}
+.kpi-card{background:#12121f;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px 18px}
+.kpi-label{font-size:10px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.kpi-value{font-size:20px;font-weight:700;font-family:'DM Mono',monospace}
+.orange{color:#ff6b2b}.green{color:#2ecc71}.red{color:#e74c3c}.yellow{color:#f1c40f}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#12121f;color:rgba(255,255,255,.45);padding:8px 10px;text-align:right;font-weight:500;border-bottom:1px solid rgba(255,255,255,.07);white-space:nowrap}
+th:first-child{text-align:left}
+td{padding:7px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,.04);font-family:'DM Mono',monospace;font-size:11px;color:#e8e6f0;white-space:nowrap}
+td:first-child{text-align:left;font-family:'DM Sans',sans-serif;font-size:12px}
+tr:hover td{background:rgba(255,255,255,.025)}
+.tbl-wrap{overflow-x:auto;border-radius:8px;border:1px solid rgba(255,255,255,.07);margin-bottom:20px}
+.funil-section{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:16px 0}
+.funil-bar-wrap{margin-bottom:12px}
+.funil-label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;color:rgba(255,255,255,.7)}
+.funil-bar-bg{background:rgba(255,255,255,.05);border-radius:4px;height:14px;overflow:hidden}
+.funil-bar-fill{background:linear-gradient(90deg,#ff6b2b,#ff9a3c);height:100%;border-radius:4px}
+.taxa-grid{display:grid;gap:8px}
+.taxa-item{background:rgba(255,255,255,.04);border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:rgba(255,255,255,.7)}
+.taxa-val{font-family:'DM Mono',monospace;font-size:15px;font-weight:600;color:#ff6b2b}
+.chart-grid-2x2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+.chart-card{background:#12121f;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px;min-width:0}
+.chart-card h4{font-size:11px;color:rgba(255,255,255,.45);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px}
+.chart-box{position:relative;height:190px}
+.sec-title{font-size:13px;font-weight:600;color:rgba(255,255,255,.65);margin:20px 0 10px;border-left:3px solid #ff6b2b;padding-left:10px}
+.buyers{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px}
+.buyer{background:#12121f;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px 14px;min-width:250px;max-width:290px;flex-shrink:0;font-size:11px;color:rgba(255,255,255,.55);line-height:1.6}
+.buyer b{display:block;color:#e8e6f0;font-size:12px}
+.buyer .v{font-family:'DM Mono',monospace;color:#ff6b2b;font-size:16px;font-weight:700}
+.empty{color:rgba(255,255,255,.4);font-size:12px;padding:14px}
+.filterbar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.filterbar span{font-size:11px;color:rgba(255,255,255,.4)}
+.cri-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.cri-card{background:#12121f;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:14px;min-width:0}
+.cri-card.ativo{border-color:rgba(46,204,113,.25)}
+.cri-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;gap:6px}
+.cri-name{font-size:12px;font-weight:600;word-break:break-word;flex:1}
+.cri-badge{font-size:10px;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.cri-badge.ativo{background:rgba(46,204,113,.15);color:#2ecc71}
+.cri-badge.inativo{background:rgba(255,255,255,.08);color:rgba(255,255,255,.4)}
+.cri-metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.cri-metric-label{color:rgba(255,255,255,.4);font-size:9px;margin-bottom:2px;text-transform:uppercase}
+.cri-metric-val{font-family:'DM Mono',monospace;font-size:12px;font-weight:600}
+.cri-link{display:block;margin-top:8px;font-size:10px;color:rgba(255,107,43,.8);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ob-info{background:rgba(255,107,43,.07);border:1px solid rgba(255,107,43,.2);border-radius:8px;padding:10px 14px;font-size:11px;color:rgba(255,255,255,.55);margin-bottom:16px;line-height:1.5}
+@media(max-width:900px){.cri-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.cri-grid,.chart-grid-2x2,.funil-section{grid-template-columns:1fr}.content{padding:16px}.topbar{position:static;padding:12px 16px}.tabs{padding:0 8px}}
+</style>
+</head>
+<body>
+<div id="loading-overlay" style="position:fixed;inset:0;background:#1a1a2e;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px">
+  <div id="spinner" style="width:40px;height:40px;border:3px solid rgba(255,107,43,.2);border-top-color:#ff6b2b;border-radius:50%;animation:spin 1s linear infinite"></div>
+  <div style="color:rgba(255,255,255,.6);font-size:13px" id="loading-msg">Conectando com a planilha...</div>
+  <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+</div>
+
+<div class="topbar">
+  <div class="logo-jgt">
+    <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg"><rect width="36" height="36" rx="8" fill="#ff6b2b" fill-opacity="0.9"/><text x="18" y="25" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="13" fill="white">JGT</text></svg>
+    <div class="logo-text"><strong>Jamelli GT</strong><span>Tráfego Pago</span></div>
+  </div>
+  <div class="period-bar">
+    <label>De</label><input type="date" id="dateFrom" class="date-input" onchange="onDateChange()">
+    <span class="period-sep">→</span><input type="date" id="dateTo" class="date-input" onchange="onDateChange()">
+    <button class="preset-btn" onclick="setPreset(7,this)">7d</button>
+    <button class="preset-btn" onclick="setPreset(14,this)">14d</button>
+    <button class="preset-btn" onclick="setPreset(30,this)">30d</button>
+    <button class="preset-btn active" id="btn-all" onclick="setPreset('all',this)">Tudo</button>
+    <span class="range-info" id="range-info"></span>
+    <button class="preset-btn" onclick="loadData()">🔄 Atualizar</button>
+  </div>
+  <div><div class="brand" id="brand-title"></div><div class="subtitle" id="brand-subtitle"></div></div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('trafego',this)">📊 Tráfego</div>
+  <div class="tab" onclick="showTab('visao',this)">🌐 Visão Geral</div>
+  <div class="tab" onclick="showTab('criativos',this)">Criativos</div>
+  <div class="tab" onclick="showTab('publicos',this)">Públicos</div>
+  <div class="tab" onclick="showTab('semanal',this)">Semana a Semana</div>
+  <div class="tab" onclick="showTab('mensal',this)">Mês a Mês</div>
+</div>
+
+<div class="content active" id="tab-trafego"></div>
+<div class="content" id="tab-visao"></div>
+<div class="content" id="tab-criativos"></div>
+<div class="content" id="tab-publicos"></div>
+<div class="content" id="tab-semanal"></div>
+<div class="content" id="tab-mensal"></div>
+
+<script>
+// ╔══════════════════════════════════════════════════════════════════╗
+// ║           CONFIGURAÇÃO DO CLIENTE — EDITE APENAS AQUI           ║
+// ╚══════════════════════════════════════════════════════════════════╝
+const CONFIG = {
+  "CLIENTE": "Lilian Pizzol",
+  "ANO": "2026",
+  "PRODUTO_PRECO_BASE": 67,
+  "PRODUTO": "Ensinando Meu Filho a Dormir sem Medo",
+  "PRODUTO_NOME": "dormir",
+  "SHEET_ID": "1m44SOpOJDRzJ2ipNG4DcuhRTu6IwHdEpMUfC5FCl9Eg",
+  "GERENCIADOR_SHEET": "Gerenciador Dormir Sem Medo",
+  "WEBHOOK_SHEET": "Webhook_dormirsemmedo",
+  "SCHEMA": "eduzz_nativo",
+  "DATA_MINIMA": "2026-12-15",
+  "NOTA_STATUS": "A planilha não traz status: ativo = teve gasto no último dia do gerenciador."
+};
+
+let GROWS = [], SALES = [], TAB = 'trafego', CHARTS = {};
+const UI = { criativos:{status:'todos',sort:'inv'}, publicos:{status:'todos',sort:'inv'} };
+
+const norm = s => String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function money(v){
+  let s=String(v==null?'':v).replace(/[^\d,.\-]/g,'');
+  if(!s) return 0;
+  if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.');
+  else if(/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
+  return parseFloat(s)||0;
+}
+function parseDate(v){
+  const s=String(v||'').trim(); if(!s) return '';
+  if(/^\d{4}-\d\d-\d\dT.*(Z|[+\-]\d\d:?\d\d)$/.test(s)){ // horário UTC → data de Brasília
+    return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(s));
+  }
+  let m=s.match(/^(\d{4})-(\d\d)-(\d\d)/); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  return '';
+}
+function parseCSV(t){
+  const rows=[]; let row=[],cur='',q=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(q){ if(c==='"'){ if(t[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===','){row.push(cur);cur='';}
+    else if(c==='\n'){row.push(cur);rows.push(row);row=[];cur='';}
+    else if(c!=='\r') cur+=c;
+  }
+  if(cur!==''||row.length){row.push(cur);rows.push(row);}
+  return rows;
+}
+
+// ── Leitura da planilha: CSV via fetch; se o navegador bloquear, JSONP ──
+const gvizURL = (sheet,tqx) => `https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/gviz/tq?tqx=${tqx}&headers=1&sheet=${encodeURIComponent(sheet)}&_=${Date.now()}`;
+async function fetchCSV(sheet){
+  const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),20000);
+  try{
+    const r=await fetch(gvizURL(sheet,'out:csv'),{signal:ctl.signal});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const t=await r.text();
+    if(t.trimStart().startsWith('<')) throw new Error('A planilha pede login');
+    return parseCSV(t);
+  } finally { clearTimeout(to); }
+}
+let jsonpN=0;
+function fetchJSONP(sheet){
+  return new Promise((ok,fail)=>{
+    const cb='__gviz'+(++jsonpN), s=document.createElement('script');
+    const end=()=>{clearTimeout(to);delete window[cb];s.remove();};
+    const to=setTimeout(()=>{end();fail(new Error(`Timeout ao carregar "${sheet}"`));},20000);
+    window[cb]=res=>{
+      end();
+      if(!res.table) return fail(new Error(`Não consegui ler "${sheet}". Confira se a planilha está pública.`));
+      const hdr=res.table.cols.map(c=>c.label||'');
+      ok([hdr,...res.table.rows.map(r=>r.c.map(c=>c==null?'':String(c.f!=null?c.f:(c.v!=null?c.v:''))))]);
+    };
+    s.onerror=()=>{end();fail(new Error(`Não consegui ler "${sheet}". Confira a internet e o compartilhamento da planilha.`));};
+    s.src=gvizURL(sheet,'out:json;responseHandler:'+cb);
+    document.body.appendChild(s);
+  });
+}
+const fetchSheet = sheet => fetchCSV(sheet).catch(()=>fetchJSONP(sheet));
+
+function finder(hdr){
+  const H=hdr.map(norm);
+  return (...names)=>{ for(const n of names){ const i=H.indexOf(norm(n)); if(i>=0) return i; } return -1; };
+}
+
+// ── Gerenciador (colunas localizadas pelo nome) ──
+function processAds(rows){
+  if(!rows.length) return [];
+  const f=finder(rows[0]);
+  const I={data:f('Date','Data'),camp:f('Campaign Name','Campanha'),adset:f('Adset Name','Conjunto de anúncios'),ad:f('Ad Name','Anúncio'),
+    link:f('Instagram Permalink URL','Link do anúncio'),inv:f('Spend (Cost, Amount Spent)','Investimento'),imp:f('Impressions','Impressões'),
+    reach:f('Reach (Estimated)','Alcance'),cli:f('Action Link Clicks','Cliques'),pv:f('Action Landing Page View','Page View'),
+    ck:f('Action Omni Initiated Checkout','Checkout','Checkolut'),status:f('Ad Status','Status do anúncio')};
+  if(I.data<0||I.inv<0) throw new Error('Aba do gerenciador sem as colunas de data/investimento.');
+  return rows.slice(1).map(r=>{
+    const g=k=>I[k]>=0?String(r[I[k]]||'').trim():'';
+    return {data:parseDate(g('data')),camp:g('camp'),adset:g('adset'),ad:g('ad'),link:g('link'),status:g('status').toUpperCase(),
+      inv:money(g('inv')),imp:money(g('imp')),cli:money(g('cli')),pv:money(g('pv')),ck:money(g('ck'))};
+  }).filter(x=>x.data && x.data>=CONFIG.DATA_MINIMA);
+}
+
+// ── Vendas ──
+const RX_NEG=/refund|reembols|cancel|chargeback|estorn|disput/;
+const isTrafego = src => norm(src).replace(/[\s_-]/g,'')==='metaads';
+
+function processSales(rows){
+  if(!rows.length) return [];
+  const f=finder(rows[0]), tx=new Map();
+  const dot=CONFIG.SCHEMA==='eduzz_nativo';
+  const need=dot?f('data.id'):f('Fatura');
+  if(need<0) throw new Error('Aba de vendas: não encontrei a coluna da fatura. Confira o nome e o cabeçalho da aba.');
+  const C = dot ? {fat:'data.id',evt:'event',status:'data.status',nome:'data.buyer.name',total:'data.price.value',pago:'data.paid.value',
+      src:'data.utm.source',camp:'data.utm.campaign',med:'data.utm.medium',cont:'data.utm.content',paidAt:'data.paidAt',criado:'data.createdAt',env:'sentDate'}
+    : {fat:'Fatura',evt:'Evento',status:'Status',nome:'Cliente',total:'Valor Pago (pedido)',src:'utm_source',camp:'utm_campaign',med:'utm_medium',cont:'utm_content',paidAt:'Data',prod:'Produto',valor:'Valor do Produto'};
+  for(const r of rows.slice(1)){
+    const g=n=>{const i=n?f(n):-1;return i>=0?String(r[i]||'').trim():'';};
+    const fat=g(C.fat), evt=norm(g(C.evt)), st=norm(g(C.status));
+    if(!fat || fat==='ping' || evt==='ping') continue;
+    if(!tx.has(fat)) tx.set(fat,{neg:false,head:null,items:new Map()});
+    const t=tx.get(fat);
+    if(RX_NEG.test(evt)||RX_NEG.test(st)){t.neg=true;continue;}
+    if(!(/invoice_paid/.test(evt) || (!evt && /^(paid|paga|pago)$/.test(st)))) continue;
+    t.head=g;
+    if(dot){
+      for(let k=0;k<10;k++){
+        const nome=g(`data.items[${k}].name`);
+        if(nome) t.items.set(nome,money(g(`data.items[${k}].price.value`)));
+      }
+    } else if(g(C.prod)) t.items.set(g(C.prod),money(g(C.valor)));
+  }
+  const sales=[];
+  for(const [fat,t] of tx){
+    if(t.neg||!t.head) continue;
+    const g=t.head;
+    const data=parseDate(g(C.paidAt))||parseDate(g(C.criado))||parseDate(g(C.env));
+    if(!data||data<CONFIG.DATA_MINIMA) continue;
+    const nomes=[...t.items.keys()];
+    if(nomes.length && !nomes.some(n=>norm(n).includes(CONFIG.PRODUTO_NOME))) continue; // venda de outro produto
+    const soma=[...t.items.values()].reduce((a,b)=>a+b,0);
+    const total=money(g(C.total))||money(g(C.pago))||soma;
+    if(total<=0) continue;
+    const fatOB=Math.max(0,Math.round((total-CONFIG.PRODUTO_PRECO_BASE)*100)/100);
+    sales.push({fatura:fat,data,nome:g(C.nome),fatTotal:total,fatOB,fatPrincipal:total-fatOB,
+      utmSource:g(C.src),utmCampaign:g(C.camp),utmMedium:g(C.med),utmContent:g(C.cont),trafego:isTrafego(g(C.src))});
+  }
+  return sales.sort((a,b)=>b.data.localeCompare(a.data)||b.fatura.localeCompare(a.fatura));
+}
+
+// ── Formatação ──
+const nBR=(v,d=2)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const R=v=>v&&isFinite(v)?'R$ '+nBR(v):'—';
+const N=v=>v?nBR(v,0):'—';
+const P=v=>v&&isFinite(v)?nBR(v)+'%':'—';
+const X=v=>v&&isFinite(v)?nBR(v)+'x':'—';
+const div=(a,b)=>b?a/b:0;
+const dBR=d=>d.slice(8,10)+'/'+d.slice(5,7);
+const roasCls=v=>!v?'':v>=1?'green':'red';
+
+function range(){return {from:document.getElementById('dateFrom').value,to:document.getElementById('dateTo').value};}
+function inRange(x){const {from,to}=range();return (!from||x.data>=from)&&(!to||x.data<=to);}
+function totals(ads,sales){
+  const t={inv:0,imp:0,cli:0,pv:0,ck:0,fat:0,fatT:0,fatO:0,vT:0,vO:0,obT:0,obO:0,fobT:0,fobO:0};
+  for(const a of ads){t.inv+=a.inv;t.imp+=a.imp;t.cli+=a.cli;t.pv+=a.pv;t.ck+=a.ck;}
+  for(const s of sales){
+    t.fat+=s.fatTotal; const k=s.trafego?'T':'O';
+    t['fat'+k]+=s.fatTotal; t['v'+k]++; t['fob'+k]+=s.fatOB; if(s.fatOB>0.01) t['ob'+k]++;
+  }
+  t.v=t.vT+t.vO; return t;
+}
+const kpi=(l,v,c='')=>`<div class="kpi-card"><div class="kpi-label">${l}</div><div class="kpi-value ${c}">${v}</div></div>`;
+const table=(hdr,rows)=>rows.length?`<div class="tbl-wrap"><table><tr>${hdr.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`:'<div class="empty">Sem dados no período.</div>';
+
+function renderTrafego(ads,sales){
+  const t=totals(ads,sales), steps=[['Cliques',t.cli],['Page View',t.pv],['Checkouts',t.ck],['Compras (tráfego)',t.vT]], max=Math.max(...steps.map(s=>s[1]),1);
+  document.getElementById('tab-trafego').innerHTML=`
+  <div class="kpi-grid">
+    ${kpi('Investimento (Meta Ads)',R(t.inv),'orange')}${kpi('Fat. Tráfego',R(t.fatT),'green')}${kpi('Fat. Orgânico',R(t.fatO))}
+    ${kpi('ROAS Tráfego',X(div(t.fatT,t.inv)),roasCls(div(t.fatT,t.inv)))}
+    ${kpi('Vendas Tráfego',t.vT+` <small>+${t.obT} OB</small>`)}${kpi('Vendas Orgânico',t.vO+` <small>+${t.obO} OB</small>`)}
+    ${kpi('Fat. OB Tráfego',R(t.fobT))}${kpi('Fat. OB Orgânico',R(t.fobO))}
+    ${kpi('CAC',R(div(t.inv,t.vT)))}${kpi('Ticket Médio',R(div(t.fatT,t.vT)))}
+    ${kpi('Cliques',N(t.cli))}${kpi('Impressões',N(t.imp))}${kpi('CPC',R(div(t.inv,t.cli)))}${kpi('CPM',R(div(t.inv,t.imp)*1000))}
+  </div>
+  <div class="sec-title">Funil</div>
+  <div class="funil-section"><div>${steps.map(([l,v])=>`<div class="funil-bar-wrap"><div class="funil-label"><span>${l}</span><span>${nBR(v,0)}</span></div><div class="funil-bar-bg"><div class="funil-bar-fill" style="width:${v/max*100}%"></div></div></div>`).join('')}</div>
+  <div class="taxa-grid">${[['CTR',div(t.cli,t.imp)],['Cliques → Page View',div(t.pv,t.cli)],['Page View → Checkout',div(t.ck,t.pv)],['Checkout → Compra',div(t.vT,t.ck)]].map(([l,v])=>`<div class="taxa-item"><span>${l}</span><span class="taxa-val">${P(v*100)}</span></div>`).join('')}</div></div>
+  <div class="sec-title">Vendas do período (${sales.length})</div>
+  <div class="buyers">${sales.map(s=>`<div class="buyer"><b>${s.trafego?'✅':'⭐'} ${esc(s.nome)}</b><span class="v">${R(s.fatTotal)}</span> · ${dBR(s.data)}<br>
+    ${s.fatOB>0.01?`🛒 OB: ${R(s.fatOB)}<br>`:''}Criativo: ${esc(s.utmContent||'—')}<br>Público: ${esc(s.utmMedium||'—')}<br>Origem: ${esc(s.utmSource||'orgânico')}</div>`).join('')||'<div class="empty">Nenhuma venda no período.</div>'}</div>`;
+}
+
+function byDay(ads,sales){
+  return [...new Set([...ads.map(a=>a.data),...sales.map(s=>s.data)])].sort().reverse();
+}
+function renderVisao(ads,sales){
+  const t=totals(ads,sales);
+  const rows=byDay(ads,sales).map(d=>{const x=totals(ads.filter(a=>a.data===d),sales.filter(s=>s.data===d));
+    return [dBR(d),R(x.inv),R(x.fat),`<span class="${roasCls(div(x.fat,x.inv))}">${X(div(x.fat,x.inv))}</span>`,x.v,x.vT,x.vO,R(div(x.fat,x.v)),R(div(x.inv,x.v))];});
+  document.getElementById('tab-visao').innerHTML=`<div class="kpi-grid">
+    ${kpi('Investimento',R(t.inv),'orange')}${kpi('Fat. Total',R(t.fat),'green')}${kpi('ROAS Total',X(div(t.fat,t.inv)),roasCls(div(t.fat,t.inv)))}
+    ${kpi('Vendas Total',t.v)}${kpi('Tráfego',t.vT)}${kpi('Orgânicas',t.vO)}${kpi('Ticket Médio',R(div(t.fat,t.v)))}${kpi('CAC Total',R(div(t.inv,t.v)))}
+  </div><div class="sec-title">Dia a dia</div>${table(['Data','Invest.','Fat. Total','ROAS','Compras','Tráfego','Orgânicas','Ticket Médio','CAC'],rows)}`;
+}
+
+// Criativos e Públicos são recalculados do zero a cada período
+function buildCriPubMaps(ads,sales){
+  const lastDay=GROWS.map(a=>a.data).sort().pop();
+  const build=(field,utm)=>{
+    const m=new Map();
+    const get=name=>{const k=norm(name); if(!m.has(k)) m.set(k,{name,inv:0,imp:0,cli:0,pv:0,ck:0,vendas:0,fat:0,link:'',linkData:'',ativo:false}); return m.get(k);};
+    for(const a of ads){const x=get(a[field]||'(sem nome)');
+      x.inv+=a.inv;x.imp+=a.imp;x.cli+=a.cli;x.pv+=a.pv;x.ck+=a.ck;
+      if(a.link&&a.data>=x.linkData){x.link=a.link;x.linkData=a.data;}}
+    for(const s of sales){ if(!s.trafego) continue; const x=get(s[utm]||'(sem UTM)'); x.vendas++; x.fat+=s.fatTotal; }
+    // status atual: última linha de cada campanha+conjunto+anúncio
+    const last=new Map();
+    for(const a of GROWS){const k=a.camp+'|'+a.adset+'|'+a.ad; if(!last.has(k)||a.data>=last.get(k).data) last.set(k,a);}
+    for(const a of last.values()){const x=m.get(norm(a[field]||'(sem nome)')); if(!x) continue;
+      if(a.status ? (!a.status.includes('PAUSED')&&a.data===lastDay) : (a.data===lastDay&&a.inv>0)) x.ativo=true;}
+    return [...m.values()].map(x=>({...x,ctr:div(x.cli,x.imp)*100,cpc:div(x.inv,x.cli),roas:div(x.fat,x.inv)}));
+  };
+  return {criativos:build('ad','utmContent'),publicos:build('adset','utmMedium')};
+}
+function setUI(tab,k,v){UI[tab][k]=v;render();}
+function renderGroup(tab,list,label){
+  const u=UI[tab];
+  const btn=(k,v,t)=>`<button class="preset-btn ${u[k]===v?'active':''}" onclick="setUI('${tab}','${k}','${v}')">${t}</button>`;
+  const L=list.filter(x=>u.status==='todos'||(u.status==='ativos')===x.ativo)
+    .sort((a,b)=>u.sort==='cpc'?((a.cpc||Infinity)-(b.cpc||Infinity)):(b[u.sort]-a[u.sort]));
+  const met=(l,v,c='')=>`<div><div class="cri-metric-label">${l}</div><div class="cri-metric-val ${c}">${v}</div></div>`;
+  document.getElementById('tab-'+tab).innerHTML=`
+  <div class="filterbar">${btn('status','todos','Todos')}${btn('status','ativos','Ativos')}${btn('status','inativos','Inativos')}
+    <span>Ordenar:</span>${btn('sort','inv','Investimento')}${btn('sort','ctr','CTR')}${btn('sort','cpc','CPC')}${btn('sort','roas','ROAS')}${btn('sort','vendas','Vendas')}</div>
+  <div class="ob-info">Vendas e ROAS consideram apenas vendas de tráfego (utm_source = meta_ads), ligadas pelo ${tab==='criativos'?'utm_content':'utm_medium'}. ${CONFIG.NOTA_STATUS}</div>
+  <div class="cri-grid">${L.map(x=>`<div class="cri-card ${x.ativo?'ativo':''}"><div class="cri-card-header"><div class="cri-name">${esc(x.name)}</div><span class="cri-badge ${x.ativo?'ativo':'inativo'}">${x.ativo?'Ativo':'Inativo'}</span></div>
+    <div class="cri-metrics">${met('Invest.',R(x.inv),'orange')}${met('Vendas',x.vendas)}${met('ROAS',X(x.roas),roasCls(x.roas))}${met('CTR',P(x.ctr))}${met('CPC',R(x.cpc))}${met('Checkouts',N(x.ck))}</div>
+    ${tab==='criativos'&&/^https:\/\//.test(x.link)?`<a class="cri-link" href="${esc(x.link)}" target="_blank" rel="noopener">Ver anúncio ↗</a>`:''}</div>`).join('')||'<div class="empty">Nada para mostrar com esse filtro.</div>'}</div>
+  ${table([label,'Invest.','Impr.','Cliques','CTR','CPC','PV','Checkout','Vendas','Faturamento','ROAS','CAC'],
+    L.map(x=>[esc(x.name),R(x.inv),N(x.imp),N(x.cli),P(x.ctr),R(x.cpc),N(x.pv),N(x.ck),x.vendas,R(x.fat),X(x.roas),R(div(x.inv,x.vendas))]))}`;
+}
+
+function weekKey(d){const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7));return t.toISOString().slice(0,10);}
+function renderPeriod(tab,ads,sales,keyFn,labelFn){
+  const keys=[...new Set([...ads,...sales].map(x=>keyFn(x.data)))].sort();
+  const data=keys.map(k=>({k,l:labelFn(k),t:totals(ads.filter(a=>keyFn(a.data)===k),sales.filter(s=>keyFn(s.data)===k))}));
+  const el=document.getElementById('tab-'+tab);
+  const chart=(id,t)=>`<div class="chart-card"><h4>${t}</h4><div class="chart-box"><canvas id="${tab}-${id}"></canvas></div></div>`;
+  el.innerHTML=table(['Período','Invest.','Fat. Total','ROAS','Vendas','Tráfego','Orgânicas','CAC','Impr.','Cliques','CTR','CPC','PV','Checkout'],
+    [...data].reverse().map(({l,t})=>[l,R(t.inv),R(t.fat),`<span class="${roasCls(div(t.fat,t.inv))}">${X(div(t.fat,t.inv))}</span>`,t.v,t.vT,t.vO,R(div(t.inv,t.v)),N(t.imp),N(t.cli),P(div(t.cli,t.imp)*100),R(div(t.inv,t.cli)),N(t.pv),N(t.ck)]))
+    +`<div class="chart-grid-2x2">${chart('inv','Investimento (R$)')}${chart('ctr','CTR (%)')}</div>`;
+  if(typeof Chart==='undefined') return;
+  [['inv','bar',data.map(d=>+d.t.inv.toFixed(2)),'rgba(255,107,43,0.85)'],['ctr','line',data.map(d=>+(div(d.t.cli,d.t.imp)*100).toFixed(2)),'rgba(255,183,55,0.85)']].forEach(([id,type,v,c])=>{
+    const key=tab+'-'+id; if(CHARTS[key]) CHARTS[key].destroy();
+    CHARTS[key]=new Chart(document.getElementById(key),{type,data:{labels:data.map(d=>d.l),datasets:[{data:v,backgroundColor:c,borderColor:c,tension:.3}]},
+      options:{animation:false,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#888'},grid:{display:false}},y:{beginAtZero:true,ticks:{color:'#888'},grid:{color:'rgba(255,255,255,.05)'}}}}});
+  });
+}
+
+function render(){
+  const ads=GROWS.filter(inRange), sales=SALES.filter(inRange), {from,to}=range();
+  document.getElementById('range-info').textContent=from&&to?`${dBR(from)} – ${dBR(to)}`:'';
+  const maps=buildCriPubMaps(ads,sales);
+  if(TAB==='trafego') renderTrafego(ads,sales);
+  if(TAB==='visao') renderVisao(ads,sales);
+  if(TAB==='criativos') renderGroup('criativos',maps.criativos,'Criativo');
+  if(TAB==='publicos') renderGroup('publicos',maps.publicos,'Público');
+  const M=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  if(TAB==='semanal') renderPeriod('semanal',ads,sales,weekKey,k=>{const e=new Date(k+'T12:00:00Z');e.setUTCDate(e.getUTCDate()+6);return dBR(k)+' a '+dBR(e.toISOString().slice(0,10));});
+  if(TAB==='mensal') renderPeriod('mensal',ads,sales,d=>d.slice(0,7),k=>M[+k.slice(5)-1]+'/'+k.slice(0,4));
+}
+function showTab(t,el){
+  TAB=t;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===el));
+  document.querySelectorAll('.content').forEach(x=>x.classList.toggle('active',x.id==='tab-'+t));
+  render();
+}
+function onDateChange(){document.querySelectorAll('.period-bar .preset-btn').forEach(b=>b.classList.remove('active'));render();}
+function setPreset(days,btn){
+  const all=[...GROWS.map(d=>d.data),...SALES.map(s=>s.data)].filter(Boolean).sort();
+  if(!all.length) return render();
+  const first=all[0], last=all[all.length-1];
+  let from=first;
+  if(days!=='all'){const d=new Date(last+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-days+1);from=d.toISOString().slice(0,10);}
+  document.getElementById('dateFrom').value=from;
+  document.getElementById('dateTo').value=last;
+  document.querySelectorAll('.period-bar .preset-btn').forEach(b=>b.classList.toggle('active',b===btn));
+  render();
+}
+async function loadData(){
+  const ov=document.getElementById('loading-overlay'), msg=document.getElementById('loading-msg'), sp=document.getElementById('spinner');
+  ov.style.display='flex'; sp.style.display='block'; msg.textContent='Carregando a planilha...';
+  try{
+    const [g,w]=await Promise.all([fetchSheet(CONFIG.GERENCIADOR_SHEET),fetchSheet(CONFIG.WEBHOOK_SHEET)]);
+    GROWS=processAds(g); SALES=processSales(w);
+    setPreset('all',document.getElementById('btn-all'));
+    ov.style.display='none';
+  }catch(e){ sp.style.display='none'; msg.innerHTML='⚠️ '+esc(e.message)+'<br><br><button class="preset-btn" onclick="loadData()">Tentar de novo</button>'; }
+}
+document.title=CONFIG.PRODUTO+' · '+CONFIG.CLIENTE+' — Jamelli GT';
+document.getElementById('brand-title').textContent='📦 '+CONFIG.PRODUTO+' · '+CONFIG.CLIENTE;
+document.getElementById('brand-subtitle').textContent='Dashboard de Performance — Perpétuo · Jamelli GT · '+CONFIG.ANO;
+loadData();
+</script>
+</body>
+</html>
