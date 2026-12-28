@@ -165,14 +165,14 @@ const CONFIG = {
 
   SHEET_ID:         '11Vv0SyRL0_VeRluwoAgZX4q--yIF-20Q1HUwuLxzQ0I',
   GERENCIADOR_SHEET:'Meta_Ads',
-  WEBHOOK_SHEET:    'Vendas',   // aba de vendas (export Kiwify)
+  WEBHOOK_SHEET:    'Webhook',  // aba de vendas (webhook Kiwify via Make)
   DATA_MINIMA:      '2026-12-01',
 
   // Produto: "Imersão: uma forma de voltar para si" (R$ 37). Oferta "Imersão + Gravação" (R$ 97)
   // => diferença (R$ 60) é tratada como upgrade/order bump.
   PRODUTO_NOME:         'imers',
   PRODUTO_PRECO_BASE:   37,
-  VALORES_EM_CENTAVOS:  false,  // aba Vendas já vem em reais (ex.: 37.00)
+  VALORES_EM_CENTAVOS:  true,   // webhook Kiwify manda valores em centavos (ex.: 3700)
   STATUS_APROVADO:      ['paid','approved'],
   STATUS_NEGATIVO:      ['refunded','chargedback','chargeback','canceled','cancelled','refused'],
   IGNORAR_EMAILS:       ['johndoe@example.com'],
@@ -189,22 +189,35 @@ const CONFIG = {
     // 'X5iE6mw': 'pixel',  // Joana Salgado
   },
 
-  // Colunas da aba Vendas (Kiwify) — por nome de cabeçalho
+  // Vendas incluídas manualmente (não chegaram pelo webhook). Se a mesma venda (id) aparecer
+  // na aba Webhook, a linha manual é ignorada automaticamente.
+  VENDAS_MANUAIS: [
+    // Tania: 1ª venda da imersão (04/12, Pix), anterior à ativação do webhook. Fonte: aba Vendas (export Kiwify).
+    { id:'l5KYM5g', status:'paid', data:'2026-12-04', produto:'Imersão: uma forma de voltar para si',
+      oferta:'Imersão: uma forma de voltar para si', cliente:'Tania Barros de Magalhães Bastos', email:'taniabmbastos@hotmail.com',
+      valor:37, utmSource:'meta_ads', utmMedium:'[ENG IG 365D] MARCELLA - BR',
+      utmCampaign:'[VENDAS] [IMERSAO JAN] MARCELLA - ENG IG 365D', utmContent:'Marcella novo 2' },
+  ],
+
+  // Colunas da aba Webhook (Kiwify via Make) — por nome de cabeçalho
   W: {
-    orderId:     'ID da venda',
-    status:      'Status',
-    data:        'Data de Atualização',   // data da aprovação do pagamento (dd/mm/aaaa hh:mm)
-    produto:     'Produto',
-    oferta:      'Oferta',
-    cliente:     'Cliente',
-    email:       'Email',
-    valor:       'Preço base do produto', // preço do produto, sem juros de parcelamento
-    cobrado:     'Total com acréscimo',
-    utmSource:   'Tracking utm_source',
-    utmMedium:   'Tracking utm_medium',    // conjunto (público)
-    utmCampaign: 'Tracking utm_campaign',  // campanha
-    utmContent:  'Tracking utm_content',   // anúncio (criativo)
+    orderId:     'order_ref',              // mesmo ID da aba Vendas (ex.: UJ2enwf)
+    status:      'order_status',
+    evento:      'webhook_event_type',     // âncora usada para realinhar linhas deslocadas
+    data:        'approved_date',          // data da aprovação (aaaa-mm-dd hh:mm)
+    produto:     'Product.product_name',
+    oferta:      'Product.product_offer_name',
+    cliente:     'Customer.full_name',
+    email:       'Customer.email',
+    valor:       'Commissions.product_base_price', // preço do produto, sem juros de parcelamento
+    cobrado:     'Commissions.charge_amount',
+    utmSource:   'TrackingParameters.utm_source',
+    utmMedium:   'TrackingParameters.utm_medium',    // conjunto (público)
+    utmCampaign: 'TrackingParameters.utm_campaign',  // campanha
+    utmContent:  'TrackingParameters.utm_content',   // anúncio (criativo)
   },
+  // Campos do início da linha, que nunca saem do lugar (o deslocamento do Make acontece depois deles)
+  W_FIXOS: ['orderId','status'],
 
   // Colunas do Gerenciador (0-based) — aba Meta_Ads
   G: { date:0, campaign:1, adset:2, ad:3, link:4, inv:5, imp:6, reach:7, cliques:8, pv:9, ck:10, statusCampaign:11, statusAd:12 },
@@ -261,7 +274,7 @@ function findCol(hdr,name){
 }
 
 async function fetchSheetCSV(sheetName){
-  const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}&_=${Date.now()}`;
+  const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(sheetName)}&_=${Date.now()}`;
   const controller=new AbortController(); const t=setTimeout(()=>controller.abort(),20000);
   try{
     const resp=await fetch(url,{signal:controller.signal}); clearTimeout(t);
@@ -289,7 +302,7 @@ function processGerenciador(rows){
   return out;
 }
 function processSales(rows){
-  const diag={linhas:0,vendas:0,reembolsadas:0,naoAprovadas:0,antesDataMin:0,semProduto:0,teste:0};
+  const diag={linhas:0,realinhadas:0,manuais:0,vendas:0,reembolsadas:0,naoAprovadas:0,antesDataMin:0,semProduto:0,teste:0};
   if(rows.length<2) return {sales:[],diag};
   const hdr=rows[0]; const W={};
   for(const [k,n] of Object.entries(CONFIG.W)) W[k]=findCol(hdr,n);
@@ -298,7 +311,12 @@ function processSales(rows){
   for(let i=1;i<rows.length;i++){
     const r=rows[i]; if(!r.some(x=>String(x).trim())) continue;
     diag.linhas++;
-    const g=k=>W[k]>=0?String(r[W[k]]==null?'':r[W[k]]).trim():'';
+    // O Make às vezes grava a linha com colunas a mais/a menos (boleto, vendas antigas).
+    // Realinha pelo valor do evento (order_approved etc.): deslocamento = posição real − posição do cabeçalho.
+    let off=0;
+    if(W.evento>=0){ const a=r.findIndex(v=>/^(order_|subscription_|billet_|pix_|chargeback)/i.test(String(v).trim())); if(a>=0) off=a-W.evento; }
+    if(off) diag.realinhadas++;
+    const g=k=>{ if(W[k]<0) return ''; const i=W[k]+(CONFIG.W_FIXOS.includes(k)?0:off); return String(r[i]==null?'':r[i]).trim(); };
     if(CONFIG.IGNORAR_EMAILS.includes(norm(g('email')))){ diag.teste++; continue; }
     const st=norm(g('status'));
     if(CONFIG.STATUS_NEGATIVO.includes(st)){ diag.reembolsadas++; continue; }
@@ -313,6 +331,16 @@ function processSales(rows){
     const s={ id:g('orderId'), data, nome:g('cliente'), email:g('email'), oferta:g('oferta'), fatTotal:total, fatPrincipal:total-fatOB, fatOB, temOB:fatOB>0.01,
       utmSource:g('utmSource'), utmMedium:g('utmMedium'), utmCampaign:g('utmCampaign'), utmContent:g('utmContent') };
     s.trafego=isTrafego(s); if(!s.trafego&&CONFIG.ATRIBUICAO_MANUAL[s.id]){ s.trafego=true; s.manual=CONFIG.ATRIBUICAO_MANUAL[s.id]; } diag.vendas++; sales.push(s);
+  }
+  // vendas incluídas manualmente (CONFIG.VENDAS_MANUAIS)
+  for(const m of (CONFIG.VENDAS_MANUAIS||[])){
+    if(seen.has(m.id)) continue; seen.set(m.id,1);
+    if(!CONFIG.STATUS_APROVADO.includes(norm(m.status))) continue;
+    if(CONFIG.DATA_MINIMA && m.data<CONFIG.DATA_MINIMA) continue;
+    const total=+m.valor||0, fatOB=Math.max(0,total-CONFIG.PRODUTO_PRECO_BASE);
+    const s={ id:m.id, data:m.data, nome:m.cliente, email:m.email, oferta:m.oferta, fatTotal:total, fatPrincipal:total-fatOB, fatOB, temOB:fatOB>0.01,
+      utmSource:m.utmSource||'', utmMedium:m.utmMedium||'', utmCampaign:m.utmCampaign||'', utmContent:m.utmContent||'', incluidaManual:true };
+    s.trafego=isTrafego(s); diag.manuais++; diag.vendas++; sales.push(s);
   }
   return {sales,diag};
 }
@@ -424,7 +452,7 @@ function renderTrafego(){
   const g=sumG(fG()), s=sumS(fS()), days=dayMap(fG(),fS());
   const fatTot=s.fT+s.fO, vTot=s.vT+s.vO;
   const html=`
-  <div class="ob-info">ℹ️ <b>Tráfego</b> = vendas com UTM source <b>meta_ads</b> mais vendas com atribuição manual (pixel, lista no CONFIG); o restante é orgânico. Faturamento vem da aba Vendas (Kiwify, valor do produto sem juros de parcelamento). <b>OB</b> = diferença entre a oferta "Imersão + Gravação" (R$ 97) e o produto base (R$ 37).</div>
+  <div class="ob-info">ℹ️ <b>Tráfego</b> = vendas com UTM source <b>meta_ads</b> mais vendas com atribuição manual (pixel, lista no CONFIG); o restante é orgânico. Faturamento vem da aba Webhook (Kiwify, valor do produto sem juros de parcelamento), mais a venda da Tania (04/12) incluída manualmente por ser anterior ao webhook. <b>OB</b> = diferença entre a oferta "Imersão + Gravação" (R$ 97) e o produto base (R$ 37).</div>
   <div class="kpi-grid">
     ${kpi('Investimento (Meta Ads)',brl(g.inv),'orange')}
     ${kpi('Fat. Tráfego',brl(s.fT),'green')}
@@ -558,7 +586,7 @@ async function loadData(){
   try{
     msg.textContent='Carregando gerenciador (Meta Ads)...';
     const g=parseCSV(await fetchSheetCSV(CONFIG.GERENCIADOR_SHEET));
-    msg.textContent='Carregando vendas (aba Vendas)...';
+    msg.textContent='Carregando vendas (aba Webhook)...';
     const w=parseCSV(await fetchSheetCSV(CONFIG.WEBHOOK_SHEET));
     GROWS=processGerenciador(g);
     const r=processSales(w); SALES=r.sales.sort((a,b)=>b.data.localeCompare(a.data)); DIAG=r.diag;
