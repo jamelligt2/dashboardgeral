@@ -197,13 +197,11 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
     <div class="panel">
       <div class="ph"><div><h2>Seguidores por semana</h2><p>Crescimento semanal de cada criativo, conforme a aba "numero de seguidores".</p></div></div>
       <div class="tw"><table id="tb-week"></table></div>
-      <p class="note" id="week-note"></p>
     </div>
 
     <div class="panel">
       <div class="ph"><div><h2>Criativos lado a lado</h2><p>Verde marca o melhor valor de cada coluna de custo e de conversão.</p></div></div>
       <div class="tw"><table id="tb-cri"></table></div>
-      <p class="note" id="cri-note">Conversão = seguidores ÷ visitas ao perfil. Seguidores por criativo vêm da aba "numero de seguidores" da planilha.</p>
     </div>
 
     <div class="panel">
@@ -247,14 +245,9 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
     <div class="panel">
       <div class="ph"><div><h2>Resultado de cada live</h2><p>Data da live, público e métricas do anúncio.</p></div></div>
       <div class="tw"><table id="tb-lives"></table></div>
-      <p class="note" id="lv-note">Visualização = vídeo assistido por 15 segundos ou mais (thruplay). Custo por visualização = investimento ÷ visualizações.</p>
     </div>
   </section>
 
-  <footer class="foot">
-    <p>Fonte: planilha "JGTCL0045 - Yogalaya - Impulsionamento e Lives", abas Seguidores, numero de seguidores e Live. Os números são lidos da planilha toda vez que a página abre.</p>
-    <p id="foot-note"></p>
-  </footer>
 </main>
 
 <div class="tip" id="tip" hidden></div>
@@ -428,10 +421,13 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
         }else{FOLL[k]=tv;FW[k]=wv;}
         return;
       }
-      var jp=july[normLink(link)];
-      if(jp&&tot!==null&&tot!=='')jp.f=num(tot);
+      var jp=null,tn=postTitle(name);
+      Object.keys(july).forEach(function(q){if(july[q].n===tn)jp=july[q];});
+      if(!jp)jp=july[normLink(link)];
+      if(jp){if(tot!==null&&tot!=='')jp.f=num(tot);}
+      else if(/^post do instagram/i.test(name)&&tot!==null&&tot!=='')july['f|'+name+'|'+normLink(link)]={n:tn,u:link,s:0,i:0,v:0,f:num(tot),a:null,z:null,sd:1};
     });
-    JULY=Object.keys(july).map(function(k){return july[k];}).sort(function(a,b){return a.a<b.a?-1:1;});
+    JULY=Object.keys(july).map(function(k){return july[k];}).sort(function(a,b){return a.a===null?(b.a===null?0:1):(b.a===null?-1:(a.a<b.a?-1:1));});
 
     // blocos de seguidores por criativo: semanas informadas + "antes da 1ª semana" (total menos as semanas)
     var preEnd=WSPAN.length?addDays(WSPAN[0][0],-1):null;
@@ -684,7 +680,6 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
     });
     rows+='<tr class="tot"><td>Total</td><td>'+brl(tt.s)+'</td><td>'+int(tt.i)+'</td><td>'+int(tt.v)+'</td><td>'+(tt.v>0?brl(tt.s/tt.v):'-')+'</td><td>'+nz(tt.f,int)+'</td><td>'+(na||!tt.f?'-':brl(tt.fs/tt.f))+'</td><td>'+(na||tt.fv===0?'-':pct(tt.f/tt.fv*100))+'</td></tr>';
     $('tb-cri').innerHTML='<thead><tr><th>Criativo</th><th>Investimento</th><th>Impressões</th><th>Visitas</th><th>Custo/visita</th><th>Seguidores</th><th>Custo/seguidor</th><th>Conversão</th></tr></thead><tbody>'+rows+'</tbody>';
-    $('cri-note').textContent='Conversão = seguidores ÷ visitas ao perfil. Seguidores por criativo vêm da aba "numero de seguidores" da planilha'+(na?'; o período escolhido não contém nenhuma semana completa da planilha.':'; o valor soma as semanas da planilha que cabem inteiras no período, e custo por seguidor e conversão usam o investimento e as visitas dessas mesmas datas.');
 
     var preLbl=WSPAN.length?'Antes de '+dm(WSPAN[0][0]):'Antes';
     var wh='<thead><tr><th>Criativo</th>'+WEEKS.map(function(w){return '<th>'+esc(w)+'</th>';}).join('')+'<th>'+preLbl+'</th><th>Total</th></tr></thead>',wr='',wt=WEEKS.map(function(){return 0;}),wb=0,wT=0;
@@ -697,17 +692,18 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
     });
     wr+='<tr class="tot"><td>Total</td>'+wt.map(function(x){return '<td>'+int(x)+'</td>';}).join('')+'<td>'+int(wb)+'</td><td>'+int(wT)+'</td></tr>';
     $('tb-week').innerHTML=wh+'<tbody>'+wr+'</tbody>';
-    $('week-note').textContent='"'+preLbl+'" é o total do criativo menos as semanas informadas'+(WSPAN.length?' (a planilha só detalha por semana a partir de '+dm(WSPAN[0][0])+')':'')+'. Células com "-" não têm valor na planilha. Se o total de um criativo que começou depois da primeira semana for maior que a soma das semanas, a diferença não entra nos cálculos.';
 
     if(!JULY.length){$('tb-jul').innerHTML='';$('jul-sub').textContent='Nenhum post de referência na planilha.';return;}
-    var jr='',js=0,ji=0,jv=0,ja=JULY[0].a,jz=JULY[0].z;
+    var jr='',js=0,ji=0,jv=0,ja=null,jz=null,jf=0,jfn=0;
     JULY.forEach(function(p){
-      js+=p.s;ji+=p.i;jv+=p.v;if(p.a<ja)ja=p.a;if(p.z>jz)jz=p.z;
+      js+=p.s;ji+=p.i;jv+=p.v;if(p.a!==null){if(ja===null||p.a<ja)ja=p.a;if(jz===null||p.z>jz)jz=p.z;}
+      if(p.f!==null){jf+=p.f;jfn++;}
+      if(p.sd){jr+='<tr><td>'+esc(p.n)+' '+lnk(p.u,'ver post')+'</td><td class="muted">-</td><td class="muted">-</td><td class="muted">-</td><td class="muted">-</td><td>'+int(p.f)+'</td></tr>';return;}
       jr+='<tr><td>'+esc(p.n)+' '+lnk(p.u,'ver post')+'</td><td>'+brl(p.s)+'</td><td>'+int(p.i)+'</td><td>'+int(p.v)+'</td><td>'+(p.v>0?brl(p.s/p.v):'-')+'</td><td'+(p.f===null?' class="muted"':'')+'>'+(p.f===null?'sem dado':int(p.f))+'</td></tr>';
     });
-    jr+='<tr class="tot"><td>Total</td><td>'+brl(js)+'</td><td>'+int(ji)+'</td><td>'+int(jv)+'</td><td>'+(jv>0?brl(js/jv):'-')+'</td><td class="muted">-</td></tr>';
+    jr+='<tr class="tot"><td>Total</td><td>'+brl(js)+'</td><td>'+int(ji)+'</td><td>'+int(jv)+'</td><td>'+(jv>0?brl(js/jv):'-')+'</td><td'+(jfn?'>'+int(jf):' class="muted">-')+'</td></tr>';
     $('tb-jul').innerHTML='<thead><tr><th>Post</th><th>Investimento</th><th>Impressões</th><th>Visitas</th><th>Custo/visita</th><th>Seguidores</th></tr></thead><tbody>'+jr+'</tbody>';
-    $('jul-sub').textContent=dm(ja)+' a '+dm(jz)+' · antes da campanha atual';
+    $('jul-sub').textContent=(ja!==null?dm(ja)+' a '+dm(jz)+' · ':'')+'antes da campanha atual';
   }
 
   // leituras da campanha inteira (não dependem do filtro; rodam com o período completo)
@@ -845,13 +841,6 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
     var per=a.slice(0,4)===z.slice(0,4)?MESES[+a.slice(5,7)-1]+' a '+MESES[+z.slice(5,7)-1]+' de '+z.slice(0,4):MESES[+a.slice(5,7)-1]+' de '+a.slice(0,4)+' a '+MESES[+z.slice(5,7)-1]+' de '+z.slice(0,4);
     if(a.slice(0,7)===z.slice(0,7))per=MESES[+z.slice(5,7)-1]+' de '+z.slice(0,4);
     $('subtitle').textContent='Impulsionamento no Instagram, '+per+' · dados até '+dmy(LAST);
-    var wk=WEEKS.length?'Seguidores vêm das colunas semanais da planilha ('+WEEKS.join(', ')+', mais o período anterior a '+dm(WSPAN[0][0])+' quando o total do post é maior que a soma das semanas) e só entram quando a semana cabe inteira no período filtrado. Semanas vazias na planilha ficam de fora, junto com o investimento e as visitas delas. ':'';
-    $('foot-note').textContent='O alcance das lives é a soma do alcance de cada transmissão, então a mesma pessoa pode ser contada mais de uma vez. '+wk+
-      (FOLL_UNTIL?'Seguidores contados até '+dm(FOLL_UNTIL)+' (última semana da planilha); investimento e visitas até '+dm(LAST)+'. ':'Investimento e visitas até '+dm(LAST)+'. ')+
-      (PARTIAL?dm(PARTIAL)+' é um dia parcial (ainda em andamento) e fica fora dos botões "Últimos 7/14 dias".':'');
-    var note='Visualização = vídeo assistido por 15 segundos ou mais (thruplay). Custo por visualização = investimento ÷ visualizações.';
-    MULTI.forEach(function(l){note+=' A live de '+l.d+' soma '+l.camps.length+' campanhas: '+l.camps.map(function(c){return '"'+c+'"';}).join(' e ')+'.';});
-    $('lv-note').textContent=note;
   }
 
   // ---------- controles ----------
