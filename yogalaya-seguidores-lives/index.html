@@ -347,7 +347,7 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
     return null;
   }
   function str(v){return v===null||v===undefined?'':String(v).trim();}
-  function normLink(u){return str(u).replace(/\?.*$/,'').replace(/\/+$/,'').toLowerCase();}
+  function normLink(u){return str(u).replace(/[?#].*$/,'').replace(/\/+$/,'').toLowerCase();}
   // "Post do Instagram: Chegou a sua hora ✨ comente..." -> "Chegou a sua hora"
   function postTitle(n){
     var s=str(n).replace(/^Post do Instagram:\s*/i,'').replace(/\.{3}$|…$/,'');
@@ -366,13 +366,26 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
     var today=todaySP();
     // aba Seguidores: posts da campanha atual (por criativo) e posts de referência ("Post do Instagram: ...")
     var july={},bySeg={},maxYear=2026;
+    // início da campanha atual = primeiro dia de um anúncio que não é "Post do Instagram: ..."; posts com esse nome a partir daí
+    // são o mesmo post em outra fase (ex.: antes de ganhar o nome do criativo) e entram como criativo, pelo link
+    var CS=null,linkName={};
+    rowsOf(tSeg).forEach(function(o){
+      var d=dateOf(col(o,/^date$/i));if(!d)return;
+      var camp=str(col(o,/^campaign/i)),ad=str(col(o,/^ad name/i)),link=str(col(o,/permalink/i));
+      if(!ad&&!camp)return;
+      if(/^post do instagram/i.test(camp)||/^post do instagram/i.test(ad))return;
+      if(CS===null||d<CS)CS=d;
+      if(ad&&link)linkName[normLink(link)]=ad;
+    });
     rowsOf(tSeg).forEach(function(o){
       var d=dateOf(col(o,/^date$/i));if(!d)return;
       var camp=str(col(o,/^campaign/i)),ad=str(col(o,/^ad name/i)),link=str(col(o,/permalink/i));
       var s=num(col(o,/^spend/i)),im=num(col(o,/^impressions/i)),v=num(col(o,/profile visits/i));
       if(!ad&&!camp)return;
       maxYear=Math.max(maxYear,+d.slice(0,4));
-      if(/^post do instagram/i.test(camp)||/^post do instagram/i.test(ad)){
+      if((/^post do instagram/i.test(camp)||/^post do instagram/i.test(ad))&&CS!==null&&d>=CS){
+        ad=linkName[normLink(link)]||postTitle(ad||camp);
+      }else if(/^post do instagram/i.test(camp)||/^post do instagram/i.test(ad)){
         var key=normLink(link)||ad;
         var p=july[key]||(july[key]={n:postTitle(ad||camp),u:link,s:0,i:0,v:0,f:null,a:d,z:d});
         p.s+=s;p.i+=im;p.v+=v;if(d<p.a)p.a=d;if(d>p.z)p.z=d;
@@ -406,8 +419,13 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
       var sig=name+'|'+normLink(link);if(seenFol[sig])return;seenFol[sig]=1;
       var k=bySeg[name]?name:linkToKey[normLink(link)];
       if(k){
-        FOLL[k]=tot===null||tot===''?null:num(tot);
-        FW[k]=weekCols.map(function(w){var x=o[w.label];return x===null||x===undefined||x===''?null:num(x);});
+        var tv=tot===null||tot===''?null:num(tot);
+        var wv=weekCols.map(function(w){var x=o[w.label];return x===null||x===undefined||x===''?null:num(x);});
+        if(FW[k]){
+          // mais de uma linha para o mesmo criativo (mesmo post com nomes diferentes): soma totais e semanas
+          FOLL[k]=tv===null?FOLL[k]:(FOLL[k]===null||FOLL[k]===undefined?tv:FOLL[k]+tv);
+          FW[k]=FW[k].map(function(x,i){return x===null?wv[i]:(wv[i]===null?x:x+wv[i]);});
+        }else{FOLL[k]=tv;FW[k]=wv;}
         return;
       }
       var jp=july[normLink(link)];
@@ -421,7 +439,7 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
       if(!FW[k])FW[k]=WEEKS.map(function(){return null;});
       var b=[],sum=0;
       FW[k].forEach(function(x,i){if(x!==null){sum+=x;b.push({a:WSPAN[i][0],z:WSPAN[i][1],f:x});}});
-      if(FOLL[k]!==undefined&&FOLL[k]!==null&&FOLL[k]-sum>0)b.unshift({a:FIRSTOF[k],z:preEnd||'9999-12-31',f:FOLL[k]-sum});
+      if(FOLL[k]!==undefined&&FOLL[k]!==null&&FOLL[k]-sum>0&&preEnd&&FIRSTOF[k]<=preEnd)b.unshift({a:FIRSTOF[k],z:preEnd||'9999-12-31',f:FOLL[k]-sum});
       FB[k]=b;
     });
     FOLL_UNTIL=null;
@@ -479,10 +497,11 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
     var cnt=0,lo=null,hi=null;
     keys.forEach(function(k){
       (FB[k]||[]).forEach(function(b){
-        if(b.a<range.from||b.z>range.to)return;
+        var ba=b.a<FIRST?FIRST:b.a;
+        if(ba<range.from||b.z>range.to)return;
         cnt++;t.f+=b.f;
-        if(lo===null||b.a<lo)lo=b.a;if(hi===null||b.z>hi)hi=b.z;
-        SEG.forEach(function(r){if(r[1]===k&&r[0]>=b.a&&r[0]<=b.z){t.fs+=r[2];t.fv+=r[4];}});
+        if(lo===null||ba<lo)lo=ba;if(hi===null||b.z>hi)hi=b.z;
+        SEG.forEach(function(r){if(r[1]===k&&r[0]>=ba&&r[0]<=b.z){t.fs+=r[2];t.fv+=r[4];}});
       });
     });
     t.fl=cnt?(lo<=FIRST?'início':dm(lo))+' a '+dm(hi):'';
@@ -672,13 +691,13 @@ a.plink:hover,a.plink:focus-visible{text-decoration:underline}
     KEYS.forEach(function(k){
       var w=FW[k],sum=0,tot=FOLL[k];
       var cells=w.map(function(x,i){if(x!==null){sum+=x;wt[i]+=x;}return '<td'+(x===null?' class="muted"':'')+'>'+(x===null?'-':int(x))+'</td>';}).join('');
-      var hasTot=tot!==undefined&&tot!==null,pre=hasTot?tot-sum:0;
+      var hasTot=tot!==undefined&&tot!==null,pre=hasTot&&WSPAN.length&&FIRSTOF[k]<=addDays(WSPAN[0][0],-1)?tot-sum:0;
       if(hasTot){wb+=Math.max(0,pre);wT+=tot;}
       wr+='<tr><td>'+esc(NAMES[k])+'</td>'+cells+'<td'+(pre>0?'':' class="muted"')+'>'+(pre>0?int(pre):'-')+'</td><td'+(hasTot?'':' class="muted"')+'>'+(hasTot?int(tot):'-')+'</td></tr>';
     });
     wr+='<tr class="tot"><td>Total</td>'+wt.map(function(x){return '<td>'+int(x)+'</td>';}).join('')+'<td>'+int(wb)+'</td><td>'+int(wT)+'</td></tr>';
     $('tb-week').innerHTML=wh+'<tbody>'+wr+'</tbody>';
-    $('week-note').textContent='"'+preLbl+'" é o total do criativo menos as semanas informadas'+(WSPAN.length?' (a planilha só detalha por semana a partir de '+dm(WSPAN[0][0])+')':'')+'. Células com "-" não têm valor na planilha.';
+    $('week-note').textContent='"'+preLbl+'" é o total do criativo menos as semanas informadas'+(WSPAN.length?' (a planilha só detalha por semana a partir de '+dm(WSPAN[0][0])+')':'')+'. Células com "-" não têm valor na planilha. Se o total de um criativo que começou depois da primeira semana for maior que a soma das semanas, a diferença não entra nos cálculos.';
 
     if(!JULY.length){$('tb-jul').innerHTML='';$('jul-sub').textContent='Nenhum post de referência na planilha.';return;}
     var jr='',js=0,ji=0,jv=0,ja=JULY[0].a,jz=JULY[0].z;
